@@ -1,16 +1,37 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { setAudioModeAsync } from 'expo-audio';
 import { useFonts } from 'expo-font';
 import { PostHogProvider, usePostHog } from 'posthog-react-native';
 
+import CheatSheetPicker from './components/CheatSheetPicker';
 import CheatSheetViewer from './components/CheatSheetViewer';
 import CheatCardIntro from './components/CheatCardIntro';
 import FeedbackCoachmark from './components/FeedbackCoachmark';
 import FeedbackModal from './components/FeedbackModal';
 import HubTabBar from './components/HubTabBar';
-import { getChapterForRule, getNextLessonKey } from './data/chapters';
+import {
+  useVocab,
+  useVocabActions,
+  VocabProvider,
+} from './components/VocabContext';
+import VocabFlyLayer from './components/VocabFlyLayer';
+import VocabIntro from './components/VocabIntro';
+import GrammarChipIntro from './components/GrammarChipIntro';
+import {
+  GrammarChipIntroProvider,
+  useChipIntro,
+  useChipIntroActions,
+} from './components/GrammarChipIntroContext';
+import VocabSheet from './components/VocabSheet';
+import {
+  CHAPTERS,
+  CHEAT_CARD_UNLOCKS,
+  getChapterForRule,
+  getNextLessonKey,
+  isVocabUnlocked,
+} from './data/chapters';
 import { CHEAT_SHEETS, getCheatSheetByKey } from './data/cheatSheets';
 import { getRuleByKey } from './data/rules';
 import ChapterScreen from './screens/ChapterScreen';
@@ -19,10 +40,14 @@ import HomeScreen from './screens/HomeScreen';
 import LessonIntroScreen from './screens/LessonIntroScreen';
 import MawsufSifahScreen from './screens/MawsufSifahScreen';
 import RuleExamplesScreen from './screens/RuleExamplesScreen';
+import PracticeScreen from './screens/PracticeScreen';
+import VocabScreen from './screens/VocabScreen';
 import WelcomeScreen from './screens/WelcomeScreen';
 import { COLORS, FONTS, RADII } from './theme';
 import { getApiBaseUrl } from './utils/api';
 import { useEdgeBackPanResponder } from './utils/edgeBackSwipe';
+import { consumeExampleCardBack } from './utils/exampleCardBack';
+import { consumeVocabBack } from './utils/vocabBack';
 import {
   identifyBetaUser,
   loadBetaProfile,
@@ -52,6 +77,11 @@ import {
   screenAnalytics,
 } from './utils/posthog';
 import { clearRuleExamplesCache } from './utils/ruleExamples';
+import {
+  ProgressProvider,
+  useProgress,
+} from './components/ProgressContext';
+import { buildLocks, isLessonUnlocked } from './utils/locks';
 
 export { getApiBaseUrl };
 
@@ -59,6 +89,57 @@ function sameKeys(a, b) {
   if (a.size !== b.size) return false;
   for (const key of a) if (!b.has(key)) return false;
   return true;
+}
+
+function isLessonOpenable(ruleKey, hiddenRuleKeys, hiddenChapterKeys) {
+  const rule = getRuleByKey(ruleKey);
+  const chapter = getChapterForRule(ruleKey);
+  if (!rule || !chapter) return false;
+  return !hiddenRuleKeys.has(ruleKey) && !hiddenChapterKeys.has(chapter.key);
+}
+
+/**
+ * Home's resume card: the last lesson's saved card, or — once that lesson is
+ * finished — the lesson after it. Null when there's nothing to resume.
+ */
+function buildHomeResume({ progress, locks, hiddenRuleKeys, hiddenChapterKeys, onOpen }) {
+  const lastKey = progress.lastRuleKey;
+  if (!lastKey || !isLessonOpenable(lastKey, hiddenRuleKeys, hiddenChapterKeys)) {
+    return null;
+  }
+  const saved = progress.lessons[lastKey];
+  let resume;
+  if (saved && !saved.completedAt) {
+    if (getRuleByKey(lastKey).status !== 'available') return null;
+    resume = {
+      mode: 'continue',
+      ruleKey: lastKey,
+      index: saved.index,
+      revealed: saved.revealed,
+      total: saved.total,
+    };
+  } else {
+    const nextKey = getNextLessonKey(lastKey, hiddenRuleKeys, hiddenChapterKeys);
+    if (
+      !nextKey ||
+      !isLessonOpenable(nextKey, hiddenRuleKeys, hiddenChapterKeys) ||
+      !isLessonUnlocked(locks, nextKey)
+    ) {
+      return null;
+    }
+    resume = { mode: 'next', ruleKey: nextKey };
+  }
+  const rule = getRuleByKey(resume.ruleKey);
+  const chapter = getChapterForRule(resume.ruleKey);
+  return {
+    ...resume,
+    title: rule.simpleTitle ?? rule.title,
+    chapterNo:
+      CHAPTERS.filter((c) => !hiddenChapterKeys.has(c.key)).findIndex(
+        (c) => c.key === chapter.key
+      ) + 1,
+    onPress: () => onOpen(resume),
+  };
 }
 
 function HeaderButton({ label, onPress }) {
@@ -121,6 +202,23 @@ function PendingRuleScreen({ rule, onBack }) {
   );
 }
 
+function LockedRuleScreen({ rule, onBack }) {
+  return (
+    <View style={styles.screenBody}>
+      <AppHeader
+        title={rule.simpleTitle ?? rule.title}
+        left={<HeaderButton label="← Back" onPress={onBack} />}
+      />
+      <View style={styles.centered}>
+        <Text style={styles.empty}>This lesson is locked.</Text>
+        <Text style={styles.hint}>
+          Complete the previous lesson, including its quizzes, to unlock it.
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 /**
  * Navigation is a simple string state machine:
  *   'welcome' → 'home' | 'cheatsheets' → 'chapter:<chapterKey>' → 'lesson:<ruleKey>' → 'examples:<ruleKey>'
@@ -137,12 +235,19 @@ function AppContent() {
   const [screen, setScreen] = useState('welcome');
   const [libraryReturnScreen, setLibraryReturnScreen] = useState('home');
   const [openSheet, setOpenSheet] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [vocabSheetOpen, setVocabSheetOpen] = useState(false);
+  const { count: vocabCount, intro: vocabIntro } = useVocab();
+  const { dismissIntro: dismissVocabIntro } = useVocabActions();
+  const chipIntro = useChipIntro();
+  const { dismissChipIntro } = useChipIntroActions();
   const [collectedSheetKeys, setCollectedSheetKeys] = useState([]);
   const [hiddenRuleKeys, setHiddenRuleKeys] = useState(() => getHiddenRuleKeys());
   const [hiddenChapterKeys, setHiddenChapterKeys] = useState(() =>
     getHiddenChapterKeys()
   );
   const [curriculumVersion, setCurriculumVersion] = useState(0);
+  const { progress: lessonProgress, loaded: progressLoaded } = useProgress();
   const [fontsLoaded, fontError] = useFonts({
     [FONTS.arabic]: require('./assets/fonts/UthmanicHafs_V22.ttf'),
   });
@@ -293,9 +398,10 @@ function AppContent() {
   }, []);
 
   const openCheatSheets = useCallback(() => {
-    setLibraryReturnScreen((current) =>
-      screen === 'cheatsheets' ? current : screen
-    );
+    setLibraryReturnScreen((current) => {
+      if (screen === 'cheatsheets') return current;
+      return screen === 'vocab' || screen === 'practice' ? 'home' : screen;
+    });
     setScreen('cheatsheets');
   }, [screen]);
 
@@ -303,25 +409,55 @@ function AppContent() {
     setScreen(libraryReturnScreen || 'home');
   }, [libraryReturnScreen]);
 
+  const openVocab = useCallback(() => setScreen('vocab'), []);
+  const openPractice = useCallback(() => setScreen('practice'), []);
+
   const expandSheet = useCallback((sheet) => {
     if (!sheet) return;
     setOpenSheet(sheet);
   }, []);
 
-  const openCheatCardLesson = useCallback((lesson) => {
-    const sheet = getCheatSheetByKey(lesson?.sheetKey);
-    if (!sheet) return;
-    setOpenSheet(sheet);
-    if (!cheatCardIntroSeen) setShowCheatCardIntro(true);
-    setCollectedSheetKeys((current) => {
-      if (current.includes(sheet.key)) return current;
-      const next = [...current, sheet.key];
-      saveCollectedSheetKeys(next).catch((e) => {
-        console.warn('[sheets] save failed:', e?.message || e);
-      });
-      return next;
+  const openPicker = useCallback(() => setPickerOpen(true), []);
+  const closePicker = useCallback(() => setPickerOpen(false), []);
+  const selectPickerSheet = useCallback((sheet) => {
+    setPickerOpen(false);
+    if (sheet) setOpenSheet(sheet);
+  }, []);
+
+  const openVocabSheet = useCallback(() => setVocabSheetOpen(true), []);
+  const closeVocabSheet = useCallback(() => setVocabSheetOpen(false), []);
+
+  // Hand over a lesson's cheat sheet the moment that lesson is completed.
+  useEffect(() => {
+    if (!progressLoaded || !profileReady) return;
+    const unlocked = Object.entries(CHEAT_CARD_UNLOCKS)
+      .filter(
+        ([ruleKey, sheetKey]) =>
+          lessonProgress.lessons?.[ruleKey]?.completedAt &&
+          !collectedSheetKeys.includes(sheetKey)
+      )
+      .map(([ruleKey, sheetKey]) => ({ ruleKey, sheet: getCheatSheetByKey(sheetKey) }))
+      .filter(({ sheet }) => sheet);
+    if (unlocked.length === 0) return;
+
+    const next = [...collectedSheetKeys, ...unlocked.map(({ sheet }) => sheet.key)];
+    setCollectedSheetKeys(next);
+    saveCollectedSheetKeys(next).catch((e) => {
+      console.warn('[sheets] save failed:', e?.message || e);
     });
-  }, [cheatCardIntroSeen]);
+    for (const { ruleKey, sheet } of unlocked) {
+      posthog?.capture('cheat_card_unlocked', { sheet_key: sheet.key, rule_key: ruleKey });
+    }
+    setOpenSheet(unlocked[0].sheet);
+    if (!cheatCardIntroSeen) setShowCheatCardIntro(true);
+  }, [
+    progressLoaded,
+    profileReady,
+    lessonProgress.lessons,
+    collectedSheetKeys,
+    cheatCardIntroSeen,
+    posthog,
+  ]);
 
   const dismissCheatCardIntro = useCallback(() => {
     setShowCheatCardIntro(false);
@@ -336,12 +472,28 @@ function AppContent() {
   }, []);
 
   const goBack = useCallback(() => {
+    if (vocabIntro) {
+      dismissVocabIntro();
+      return true;
+    }
+    if (chipIntro) {
+      dismissChipIntro();
+      return true;
+    }
     if (showCheatCardIntro && openSheet) {
       dismissCheatCardIntro();
       return true;
     }
     if (openSheet) {
       closeSheet();
+      return true;
+    }
+    if (vocabSheetOpen) {
+      if (!consumeVocabBack()) closeVocabSheet();
+      return true;
+    }
+    if (pickerOpen) {
+      closePicker();
       return true;
     }
     if (feedbackOpen) {
@@ -352,6 +504,7 @@ function AppContent() {
       dismissFeedbackCoachmark();
       return true;
     }
+    if (consumeExampleCardBack()) return true;
     if (screen.startsWith('examples:')) {
       goToChapterOf(screen.slice('examples:'.length));
       return true;
@@ -368,12 +521,28 @@ function AppContent() {
       closeCheatSheets();
       return true;
     }
+    if (screen === 'vocab') {
+      if (!consumeVocabBack()) goHome();
+      return true;
+    }
+    if (screen === 'practice') {
+      goHome();
+      return true;
+    }
     return false;
   }, [
+    vocabIntro,
+    dismissVocabIntro,
+    chipIntro,
+    dismissChipIntro,
     showCheatCardIntro,
     openSheet,
     dismissCheatCardIntro,
     closeSheet,
+    vocabSheetOpen,
+    closeVocabSheet,
+    pickerOpen,
+    closePicker,
     feedbackOpen,
     betaProfile,
     showFeedbackCoachmark,
@@ -391,16 +560,58 @@ function AppContent() {
 
   const edgeBackHandlers = useEdgeBackPanResponder(goBack);
 
+  const locks = buildLocks(lessonProgress.lessons, { hiddenRuleKeys, hiddenChapterKeys });
+  const unlockedChapters = Object.keys(locks.chapters)
+    .filter((key) => locks.chapters[key].unlocked)
+    .join(',');
+  const unlockedChaptersRef = useRef(null);
+
+  useEffect(() => {
+    if (!progressLoaded) return;
+    const current = unlockedChapters ? unlockedChapters.split(',') : [];
+    const previous = unlockedChaptersRef.current;
+    unlockedChaptersRef.current = current;
+    if (!previous) return;
+    for (const key of current) {
+      if (!previous.includes(key)) posthog?.capture('chapter_unlocked', { chapter_key: key });
+    }
+  }, [progressLoaded, unlockedChapters, posthog]);
+
   // Don't block the whole app on the Arabic font — if it fails or hangs on
   // Android, returning null leaves a permanent blank white screen. Welcome /
   // home don't need it; Arabic screens fall back until it loads.
-  if (!profileReady || !coachmarkReady) {
+  if (!profileReady || !coachmarkReady || !progressLoaded) {
     return (
       <View style={styles.appRoot}>
         <StatusBar style="dark" />
       </View>
     );
   }
+
+  const collectedSheets = CHEAT_SHEETS.filter((sheet) =>
+    collectedSheetKeys.includes(sheet.key)
+  );
+  const lessonSheets = collectedSheets.length > 0 ? openPicker : null;
+
+  const homeResume = buildHomeResume({
+    progress: lessonProgress,
+    locks,
+    hiddenRuleKeys,
+    hiddenChapterKeys,
+    onOpen: (resume) => {
+      posthog?.capture('lesson_resumed', {
+        rule_key: resume.ruleKey,
+        mode: resume.mode,
+        card: resume.mode === 'continue' ? resume.index + 1 : null,
+        total: resume.total ?? null,
+      });
+      setScreen(
+        resume.mode === 'continue'
+          ? `examples:${resume.ruleKey}`
+          : `lesson:${resume.ruleKey}`
+      );
+    },
+  });
 
   let body;
 
@@ -412,8 +623,8 @@ function AppContent() {
       <ChapterScreen
         chapterKey={chapterKey}
         hiddenRuleKeys={hiddenRuleKeys}
+        locks={locks}
         onOpenLesson={(ruleKey) => setScreen(`lesson:${ruleKey}`)}
-        onOpenCheatCard={openCheatCardLesson}
         header={
           <AppHeader
             title="Chapter"
@@ -434,6 +645,8 @@ function AppContent() {
           onBack={goHome}
         />
       );
+    } else if (!isLessonUnlocked(locks, ruleKey)) {
+      body = <LockedRuleScreen rule={rule} onBack={onBack} />;
     } else {
       body = (
         <LessonIntroScreen
@@ -460,6 +673,8 @@ function AppContent() {
           onBack={goHome}
         />
       );
+    } else if (!isLessonUnlocked(locks, ruleKey)) {
+      body = <LockedRuleScreen rule={rule} onBack={onBack} />;
     } else if (rule.status !== 'available') {
       body = (
         <PendingRuleScreen
@@ -474,9 +689,17 @@ function AppContent() {
         hiddenChapterKeys
       );
       const onNextLesson = nextKey
-        ? () => setScreen(`lesson:${nextKey}`)
+        ? () =>
+            setScreen(
+              isLessonUnlocked(locks, nextKey)
+                ? `lesson:${nextKey}`
+                : `chapter:${getChapterForRule(ruleKey)?.key}`
+            )
         : null;
       const nextRule = nextKey ? getRuleByKey(nextKey) : null;
+      const lessonVocab = isVocabUnlocked(getChapterForRule(ruleKey)?.key)
+        ? openVocabSheet
+        : null;
       const nextEndpoint =
         nextRule?.status === 'available' ? nextRule.endpoint : null;
       const header = (
@@ -495,6 +718,8 @@ function AppContent() {
             header={header}
             onNextLesson={onNextLesson}
             nextEndpoint={nextEndpoint}
+            onCheatSheets={lessonSheets}
+            onVocab={lessonVocab}
           />
         ) : (
           <RuleExamplesScreen
@@ -503,6 +728,8 @@ function AppContent() {
             header={header}
             onNextLesson={onNextLesson}
             nextEndpoint={nextEndpoint}
+            onCheatSheets={lessonSheets}
+            onVocab={lessonVocab}
           />
         );
     }
@@ -510,19 +737,23 @@ function AppContent() {
     const fromHub = libraryReturnScreen === 'home';
     body = (
       <CheatSheetsScreen
-        sheets={CHEAT_SHEETS.filter((sheet) =>
-          collectedSheetKeys.includes(sheet.key)
-        )}
+        sheets={collectedSheets}
         onBack={fromHub ? null : closeCheatSheets}
         onOpenSheet={expandSheet}
       />
     );
+  } else if (screen === 'vocab') {
+    body = <VocabScreen onPractice={openPractice} />;
+  } else if (screen === 'practice') {
+    body = <PracticeScreen />;
   } else {
     body = (
       <HomeScreen
+        resume={homeResume}
         onNavigate={setScreen}
         hiddenRuleKeys={hiddenRuleKeys}
         hiddenChapterKeys={hiddenChapterKeys}
+        locks={locks}
       />
     );
   }
@@ -530,7 +761,14 @@ function AppContent() {
   const coachmarkVisible =
     Boolean(betaProfile) && showFeedbackCoachmark && screen === 'home';
 
-  const isHub = screen === 'home' || screen === 'cheatsheets';
+  const isHub =
+    screen === 'home' ||
+    screen === 'cheatsheets' ||
+    screen === 'vocab' ||
+    screen === 'practice';
+  const practiceUnlocked = Object.values(lessonProgress.lessons).some(
+    (entry) => entry?.completedAt
+  );
 
   return (
     <View style={styles.appRoot} {...(edgeBackHandlers ?? {})}>
@@ -538,10 +776,18 @@ function AppContent() {
       <View style={styles.bodySlot}>{body}</View>
       {betaProfile && isHub ? (
         <HubTabBar
-          active={screen === 'cheatsheets' ? 'cheatsheets' : 'home'}
+          active={
+            screen === 'cheatsheets' || screen === 'vocab' || screen === 'practice'
+              ? screen
+              : 'home'
+          }
           onChapters={goHome}
           onCheatSheets={openCheatSheets}
+          onVocab={openVocab}
+          onPractice={openPractice}
           showSheets={collectedSheetKeys.length > 0}
+          showVocab={vocabCount > 0}
+          showPractice={practiceUnlocked}
         />
       ) : null}
       {betaProfile && !coachmarkVisible ? (
@@ -568,6 +814,16 @@ function AppContent() {
       {coachmarkVisible ? (
         <FeedbackCoachmark onDismiss={dismissFeedbackCoachmark} />
       ) : null}
+      <CheatSheetPicker
+        visible={pickerOpen}
+        sheets={collectedSheets}
+        onSelect={selectPickerSheet}
+        onClose={closePicker}
+      />
+      <VocabSheet visible={vocabSheetOpen} onClose={closeVocabSheet} />
+      <VocabFlyLayer />
+      <VocabIntro onOpenVocab={openVocabSheet} />
+      <GrammarChipIntro />
       <CheatSheetViewer
         sheet={openSheet}
         visible={Boolean(openSheet)}
@@ -592,7 +848,13 @@ export default function App() {
         captureTouches: false,
       }}
     >
-      <AppContent />
+      <ProgressProvider>
+        <VocabProvider>
+          <GrammarChipIntroProvider>
+            <AppContent />
+          </GrammarChipIntroProvider>
+        </VocabProvider>
+      </ProgressProvider>
     </PostHogProvider>
   );
 }

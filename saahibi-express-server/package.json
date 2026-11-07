@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "export-curriculum": "node scripts/export-curriculum-snapshot.mjs"
+    "export-curriculum": "node scripts/export-curriculum-snapshot.mjs",
+    "generate-quiz": "node scripts/generateQuizItems.mjs"
   },
   "dependencies": {
     "compression": "^1.8.1",

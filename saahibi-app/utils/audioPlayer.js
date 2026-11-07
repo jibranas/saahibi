@@ -15,6 +15,12 @@ const PLAYBACK_TIMEOUT_MS = 30000;
 
 let sharedPlayer = null;
 let playToken = 0;
+let activePlays = 0;
+
+/** True while recitation is in flight — sound effects stay out of its way. */
+export function isRecitationPlaying() {
+  return activePlays > 0;
+}
 
 function getPlayer() {
   if (!sharedPlayer) {
@@ -50,15 +56,19 @@ export function playUrlWithToken(uri, token) {
   if (!uri) return Promise.resolve(false);
 
   return new Promise((resolve) => {
+    let counted = false;
     try {
       const player = getPlayer();
       let settled = false;
       let subscription = null;
       let timer = null;
+      activePlays += 1;
+      counted = true;
 
       const finish = (ok) => {
         if (settled) return;
         settled = true;
+        activePlays = Math.max(0, activePlays - 1);
         if (timer) clearTimeout(timer);
         if (subscription?.remove) subscription.remove();
         resolve(ok);
@@ -87,6 +97,7 @@ export function playUrlWithToken(uri, token) {
       player.play();
     } catch (e) {
       console.warn('[audio] playback failed:', e?.message || e);
+      if (counted) activePlays = Math.max(0, activePlays - 1);
       resolve(false);
     }
   });

@@ -10,12 +10,15 @@ import { isMorphologyStoreReady } from './lib/morphologyStore.js';
 import { isCorpusReady } from './lib/quranCorpus.js';
 import { isTranslationStoreReady } from './lib/translations.js';
 import exampleOccurrences from './middleware/exampleOccurrences.js';
+import exampleRootLimit from './middleware/exampleRootLimit.js';
 import exampleVisibility from './middleware/exampleVisibility.js';
 import queryCache from './middleware/queryCache.js';
 import adminRoutes from './routes/admin.js';
 import curriculumRoutes from './routes/curriculum.js';
 import morphologyRoutes from './routes/morphology.js';
 import phraseOccurrencesRoutes from './routes/phraseOccurrences.js';
+import quizRoutes from './routes/quiz.js';
+import quranStatsRoutes from './routes/quranStats.js';
 import visibilityRoutes from './routes/visibility.js';
 import alNomIndefRoutes from './routes/queries/alNomIndef.js';
 import anaIndefRoutes from './routes/queries/anaIndef.js';
@@ -127,7 +130,10 @@ app.use(
     },
   })
 );
-app.use('/admin', express.static(ADMIN_ROOT));
+app.use(
+  '/admin',
+  express.static(ADMIN_ROOT, { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') })
+);
 
 /**
  * A serverless instance starts with no database connection, and every data
@@ -156,13 +162,17 @@ app.use('/api/word-grammar', wordGrammarRoutes);
 app.use('/api/phrase-occurrences', phraseOccurrencesRoutes);
 app.use('/api/curriculum', curriculumRoutes);
 app.use('/api/content-visibility', visibilityRoutes);
+app.use('/api/quiz', quizRoutes);
+app.use('/api/quran-stats', quranStatsRoutes);
 app.use('/api/admin', adminRoutes);
 
 // These wrap `res.json`, so the first one mounted ends up innermost. The cache
-// therefore stores the fully decorated and filtered body, visibility wraps next
-// so phraseRef is attached before hidden examples are dropped, and occurrences
+// therefore stores the fully decorated, filtered and root-capped body; the
+// root cap runs after hidden examples are dropped; visibility wraps next so
+// phraseRef is attached before hidden examples are dropped; and occurrences
 // wraps outermost where it sees the route's raw output.
 app.use('/api/queries', queryCache);
+app.use('/api/queries', exampleRootLimit);
 app.use('/api/queries', exampleVisibility);
 app.use('/api/queries', exampleOccurrences);
 

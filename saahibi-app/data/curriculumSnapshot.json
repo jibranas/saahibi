@@ -1,5 +1,5 @@
 {
-  "version": "cb23538d648fc887",
+  "version": "ba37edb6cc47e5ea",
   "rules": [
     {
       "key": "ayahs-with-vpn",
@@ -26,6 +26,13 @@
         "patternless": true,
         "noticeSummary": "Every Arabic word is a noun (ism), a verb (fi'l), or a particle (ḥarf).",
         "context": "قُلْ — a verb: the command to speak. هُوَ and اللَّهُ and أَحَدٌ — nouns: He, Allah, One. In four short words, Surah Al-Ikhlas already uses the building blocks of the language. Every word you meet in the Quran is one of these three — notice which is which as you read."
+      },
+      "quiz": {
+        "ruleDimension": null,
+        "ruleTarget": "rooted",
+        "teaches": [],
+        "quizzes": false,
+        "ruleOptions": []
       }
     },
     {
@@ -50,6 +57,13 @@
         "patternless": true,
         "noticeSummary": "A noun names something — a person, place, thing, adjective, or pronoun.",
         "context": "الْكَوْثَرَ — abundance itself, named as a gift. An ism names something: a person, a place, a thing. It does not carry an action like a verb, and it does not connect words like a particle. In every ayah, nouns sit alongside those other word types — notice them as you read."
+      },
+      "quiz": {
+        "ruleDimension": null,
+        "ruleTarget": "rooted",
+        "teaches": [],
+        "quizzes": false,
+        "ruleOptions": []
       }
     },
     {
@@ -74,6 +88,13 @@
         "patternless": true,
         "noticeSummary": "A verb shows an action or state — past, present, or future.",
         "context": "قُلْ — Say. The Quran opens Surah Al-Ikhlas with a command: speak this truth. Before the creed itself, there is an action. A single verb carries the weight of proclamation — what you are told to say shapes what you come to believe."
+      },
+      "quiz": {
+        "ruleDimension": null,
+        "ruleTarget": "rooted",
+        "teaches": [],
+        "quizzes": false,
+        "ruleOptions": []
       }
     },
     {
@@ -98,6 +119,13 @@
         "patternless": true,
         "noticeSummary": "A particle connects words — like glue between words",
         "context": "وَ — and. A tiny connector joins two of the most important claims a believer can make: we worship You, and we seek Your help. Without that particle, the two halves would stand apart. With it, devotion and dependence are bound together in one breath."
+      },
+      "quiz": {
+        "ruleDimension": null,
+        "ruleTarget": "rooted",
+        "teaches": [],
+        "quizzes": false,
+        "ruleOptions": []
       }
     },
     {
@@ -161,6 +189,18 @@
         ],
         "noticeSummary": "I'rab is the ending of a word — marfu, mansub, or majrur. The meaning stays the same.",
         "context": "شَهِيدٌ / شَهِيدًا / شَهِيدٍ — the same ism, three endings. Marfu, mansub, and majrur: watch how the tanween changes while the meaning \"witness\" stays in view."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "rooted",
+        "teaches": [
+          "case"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -224,6 +264,12 @@
         ],
         "noticeSummary": "Ghair munsarif nouns: no tanween — marfu with damma, mansub and majrur both with fatha.",
         "context": "ءَادَمُ / ءَادَمَ / ءَادَمَ — marfu stands apart with a damma, but mansub and majrur share the same fatha ending. Watch Adam across the three states."
+      },
+      "quiz": {
+        "ruleDimension": null,
+        "ruleTarget": "rooted",
+        "teaches": [],
+        "ruleOptions": []
       }
     },
     {
@@ -245,6 +291,12 @@
         "highlight": "مُوسَىٰ",
         "noticeSummary": "Mabni nouns keep one fixed ending in every i'rab state.",
         "context": "مُوسَىٰ — the ending stays the same whether Musa is marfu, mansub, or majrur. The written form does not shift; only the role in the sentence changes."
+      },
+      "quiz": {
+        "ruleDimension": null,
+        "ruleTarget": "rooted",
+        "teaches": [],
+        "ruleOptions": []
       }
     },
     {
@@ -257,15 +309,26 @@
       "screenType": "examples",
       "status": "available",
       "intro": {
-        "arabic": "إِنَّ ٱللَّهَ يَأْمُرُكُمْ أَن تَذْبَحُوا۟ بَقَرَةً",
+        "arabic": "وَمَآ أَرْسَلْنَٰكَ إِلَّا رَحْمَةً لِّلْعَٰلَمِينَ",
         "reference": {
-          "surahId": 2,
-          "ayahNo": 67
+          "surahId": 21,
+          "ayahNo": 107
         },
-        "translation": "Indeed, Allah commands you to slaughter a cow.",
-        "highlight": "بَقَرَةً",
+        "translation": "And We have not sent you except as a mercy to the worlds.",
+        "highlight": "رَحْمَةً",
         "patternPart": "ةً",
-        "context": "بَقَرَةً — a cow. No ال at the front, and the round ة at the end marks it as feminine. Musa ﷺ brought this simple command to his people, and a whole story unfolded from one indefinite noun."
+        "context": "رَحْمَةً — a mercy. You have already met رَحِيم, the Merciful, and the verb رَحِمَ, he had mercy. Same three letters ر-ح-م; now the round ة at the end marks a feminine noun: mercy itself. The Prophet ﷺ was sent as that mercy, to all the worlds."
+      },
+      "quiz": {
+        "ruleDimension": "gender",
+        "ruleTarget": "rooted",
+        "teaches": [
+          "feminine"
+        ],
+        "ruleOptions": [
+          "Masculine",
+          "Feminine"
+        ]
       }
     },
     {
@@ -278,15 +341,40 @@
       "screenType": "examples",
       "status": "available",
       "intro": {
-        "arabic": "بَلْدَةٌ طَيِّبَةٌ وَرَبٌّ غَفُورٌ",
+        "arabic": "وَلَأَمَةٌ مُّؤْمِنَةٌ خَيْرٌ مِّن مُّشْرِكَةٍ",
         "reference": {
-          "surahId": 34,
-          "ayahNo": 15
+          "surahId": 2,
+          "ayahNo": 221
         },
-        "translation": "A good land, and a forgiving Lord.",
-        "highlight": "طَيِّبَةٌ",
-        "patternPart": "ةٌ",
-        "context": "What a pairing: a good land and a Forgiving Lord. The people of Sheba were given every worldly blessing imaginable. طَيِّبَةٌ — pure and pleasant — was how their land was described. Yet they turned away. The lesson is not about the land but about what gratitude asks of you."
+        "translation": "…a believing slave woman is better than a polytheist woman…",
+        "highlights": [
+          "مُّؤْمِنَةٌ",
+          "مُّشْرِكَةٍ"
+        ],
+        "patterns": [
+          {
+            "highlight": "مُّؤْمِنَةٌ",
+            "patternPart": "ةٌ",
+            "label": "Marfu"
+          },
+          {
+            "highlight": "مُّشْرِكَةٍ",
+            "patternPart": "ةٍ",
+            "label": "Majrur"
+          }
+        ],
+        "noticeSummary": "The ة stays; its vowel shows the state — ةٌ marfu, ةً mansub, ةٍ majrur.",
+        "context": "مُّؤْمِنَةٌ / مُّشْرِكَةٍ — two feminine nouns, two states in one line. مُؤْمِنَة comes from آمَنَ, he believed: a woman who believes. The ة stays on both; only the vowel on it changes. Watch for these two roots again when you reach the plurals."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "rooted",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -308,6 +396,15 @@
         "highlight": "صَفْرَاءُ",
         "patternPart": "اءُ",
         "context": "Even the color of the cow in the story of Bani Israel was specified — صَفْرَاءُ, a vivid and luminous yellow. Allah is precise in His descriptions; nothing in the Quran is approximate or vague. When you read these details exactly as He wrote them, you step inside the scene."
+      },
+      "quiz": {
+        "ruleDimension": "gender",
+        "ruleTarget": "rooted",
+        "teaches": [],
+        "ruleOptions": [
+          "Masculine",
+          "Feminine"
+        ]
       }
     },
     {
@@ -328,7 +425,16 @@
         "translation": "O Mary, indeed Allah has chosen you and purified you and chosen you above the women of the worlds.",
         "highlight": "نِسَآءِ",
         "patternPart": "آءِ",
-        "context": "نِسَآءِ — women. The ـاء at the end is the stretched alif, and it is the sign that this noun is feminine. Mary was chosen above the women of the worlds. Spot that ending whenever it closes a feminine noun."
+        "context": "نِسَآءِ — women. The ـاء at the end is the stretched alif, and it is the sign that this noun is feminine. In the ta marbuta lesson you met نِسْوَةٌ, women, from the same root — the meaning holds, only the feminine sign changed. Mary was chosen above the women of the worlds. Spot that ending whenever it closes a feminine noun."
+      },
+      "quiz": {
+        "ruleDimension": "gender",
+        "ruleTarget": "rooted",
+        "teaches": [],
+        "ruleOptions": [
+          "Masculine",
+          "Feminine"
+        ]
       }
     },
     {
@@ -341,15 +447,24 @@
       "screenType": "examples",
       "status": "available",
       "intro": {
-        "arabic": "ذَٰلِكَ الْكِتَابُ لَا رَيْبَ فِيهِ هُدًى لِّلْمُتَّقِينَ",
+        "arabic": "وَذَكِّرْ فَإِنَّ ٱلذِّكْرَىٰ تَنفَعُ ٱلْمُؤْمِنِينَ",
         "reference": {
-          "surahId": 2,
-          "ayahNo": 2
+          "surahId": 51,
+          "ayahNo": 55
         },
-        "translation": "That is the Book, no doubt in it — a guidance for the God-conscious.",
-        "highlight": "هُدًى",
-        "patternPart": "ًى",
-        "context": "هُدًى — guidance — is what this entire Book is. Not information, not rules, but direction for a soul trying to find its way. Notice who receives it: المتقين, those already turning toward Allah. Guidance comes to the one already reaching for it."
+        "translation": "And remind, for indeed the reminder benefits the believers.",
+        "highlight": "ٱلذِّكْرَىٰ",
+        "patternPart": "ىٰ",
+        "context": "ٱلذِّكْرَىٰ — the reminder. Look at the first word: ذَكِّرْ, remind — a verb from the same letters ذ-ك-ر. One root, two words in one ayah: the action, and the thing itself, closed with ـَى. And who does the reminder benefit? ٱلْمُؤْمِنِينَ — the believers, from آمَنَ."
+      },
+      "quiz": {
+        "ruleDimension": "gender",
+        "ruleTarget": "rooted",
+        "teaches": [],
+        "ruleOptions": [
+          "Masculine",
+          "Feminine"
+        ]
       }
     },
     {
@@ -372,6 +487,15 @@
         "patternless": true,
         "noticeSummary": "Some feminine nouns carry no ending marker — they are feminine by meaning.",
         "context": "نَارًا — a fire. No ta marbuta, no stretched alif, no shortened alif — yet the word is feminine. Fire, paired body parts, drinks, and words like نفس and سماء belong to this unmarked group. Learn the categories; the cards will show them in the Quran."
+      },
+      "quiz": {
+        "ruleDimension": "gender",
+        "ruleTarget": "rooted",
+        "teaches": [],
+        "ruleOptions": [
+          "Masculine",
+          "Feminine"
+        ]
       }
     },
     {
@@ -386,51 +510,63 @@
       "intro": {
         "ayahs": [
           {
-            "arabic": "فِيهِمَا عَيْنَانِ تَجْرِيَانِ",
-            "translation": "In both of them are two springs, flowing.",
+            "arabic": "وَلِمَنْ خَافَ مَقَامَ رَبِّهِۦ جَنَّتَانِ",
+            "translation": "And for whoever fears standing before his Lord are two gardens.",
             "reference": {
               "surahId": 55,
-              "ayahNo": 50
+              "ayahNo": 46
             },
-            "highlight": "عَيْنَانِ",
+            "highlight": "جَنَّتَانِ",
             "label": "Marfu"
           },
           {
-            "arabic": "أَلَمْ نَجْعَل لَّهُۥ عَيْنَيْنِ",
-            "translation": "Have We not made for him two eyes?",
+            "arabic": "جَعَلْنَا لِأَحَدِهِمَا جَنَّتَيْنِ مِنْ أَعْنَٰبٍ",
+            "translation": "…We gave one of them two gardens of grapevines…",
             "reference": {
-              "surahId": 90,
-              "ayahNo": 8
+              "surahId": 18,
+              "ayahNo": 32
             },
-            "highlight": "عَيْنَيْنِ",
+            "highlight": "جَنَّتَيْنِ",
             "label": "Mansub"
           },
           {
-            "arabic": "عَيْنَيْنِ",
+            "arabic": "جَنَّتَيْنِ",
             "translation": "No example in the Quran",
-            "highlight": "عَيْنَيْنِ",
+            "highlight": "جَنَّتَيْنِ",
             "label": "Majrur"
           }
         ],
         "patterns": [
           {
-            "highlight": "عَيْنَانِ",
+            "highlight": "جَنَّتَانِ",
             "patternPart": "َانِ",
             "label": "Marfu"
           },
           {
-            "highlight": "عَيْنَيْنِ",
+            "highlight": "جَنَّتَيْنِ",
             "patternPart": "َيْنِ",
             "label": "Mansub"
           },
           {
-            "highlight": "عَيْنَيْنِ",
+            "highlight": "جَنَّتَيْنِ",
             "patternPart": "َيْنِ",
             "label": "Majrur"
           }
         ],
         "noticeSummary": "Dual nouns: ـَانِ in marfu; ـَيْنِ in mansub and majrur.",
-        "context": "عَيْنَانِ / عَيْنَيْنِ — marfu takes ـَانِ; mansub and majrur share ـَيْنِ. The Quran has marfu and mansub for this word; majrur looks the same as mansub, but there is no separate majrur example here."
+        "context": "جَنَّتَانِ / جَنَّتَيْنِ — you already know جَنَّة, a garden. Add ـَانِ and it becomes two gardens; in mansub and majrur it takes ـَيْنِ. The ة of جَنَّة opens back into a ت before the ending. The Quran has marfu and mansub for this word; majrur would look the same as mansub, but there is no separate majrur example here."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "rooted",
+        "teaches": [
+          "dual"
+        ],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -494,6 +630,18 @@
         ],
         "noticeSummary": "Masculine sound plural: ـُونَ in marfu; ـِينَ in mansub and majrur.",
         "context": "مُؤْمِنُونَ / مُّؤْمِنِينَ / مُّؤْمِنِينَ — the same word for believers, two endings. Marfu takes ـُونَ; mansub and majrur share ـِينَ."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "rooted",
+        "teaches": [
+          "plural"
+        ],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -508,55 +656,67 @@
       "intro": {
         "ayahs": [
           {
-            "arabic": "فِيهِ ءَايَٰتٌۢ بَيِّنَٰتٌ",
-            "translation": "…in it are clear signs.",
+            "arabic": "عِندَ رَبِّهِمْ جَنَّٰتٌ تَجْرِى مِن تَحْتِهَا ٱلْأَنْهَٰرُ",
+            "translation": "…with their Lord are gardens beneath which rivers flow…",
             "reference": {
               "surahId": 3,
-              "ayahNo": 97
+              "ayahNo": 15
             },
-            "highlight": "بَيِّنَٰتٌ",
+            "highlight": "جَنَّٰتٌ",
             "label": "Marfu"
           },
           {
-            "arabic": "أَنزَلْنَآ إِلَيْكَ ءَايَٰتٍۭ بَيِّنَٰتٍ",
-            "translation": "…We have sent down to you clear verses.",
+            "arabic": "أَنَّ لَهُمْ جَنَّٰتٍ تَجْرِى مِن تَحْتِهَا ٱلْأَنْهَٰرُ",
+            "translation": "…that they will have gardens beneath which rivers flow…",
             "reference": {
               "surahId": 2,
-              "ayahNo": 99
+              "ayahNo": 25
             },
-            "highlight": "بَيِّنَٰتٍ",
+            "highlight": "جَنَّٰتٍ",
             "label": "Mansub"
           },
           {
-            "arabic": "تِسْعَ ءَايَٰتٍۭ بَيِّنَٰتٍ",
-            "translation": "…nine clear signs.",
+            "arabic": "إِنَّ ٱلْمُتَّقِينَ فِى جَنَّٰتٍ وَنَعِيمٍ",
+            "translation": "Indeed, the righteous will be in gardens and bliss.",
             "reference": {
-              "surahId": 17,
-              "ayahNo": 101
+              "surahId": 52,
+              "ayahNo": 17
             },
-            "highlight": "بَيِّنَٰتٍ",
+            "highlight": "جَنَّٰتٍ",
             "label": "Majrur"
           }
         ],
         "patterns": [
           {
-            "highlight": "بَيِّنَٰتٌ",
+            "highlight": "جَنَّٰتٌ",
             "patternPart": "ٰتٌ",
             "label": "Marfu"
           },
           {
-            "highlight": "بَيِّنَٰتٍ",
+            "highlight": "جَنَّٰتٍ",
             "patternPart": "ٰتٍ",
             "label": "Mansub"
           },
           {
-            "highlight": "بَيِّنَٰتٍ",
+            "highlight": "جَنَّٰتٍ",
             "patternPart": "ٰتٍ",
             "label": "Majrur"
           }
         ],
         "noticeSummary": "Feminine sound plural: ـَاتٌ in marfu; ـَاتٍ in mansub and majrur.",
-        "context": "بَيِّنَٰتٌ / بَيِّنَٰتٍ / بَيِّنَٰتٍ — clear signs in three states. Marfu takes ـَاتٌ; mansub and majrur share ـَاتٍ. Spot that shared ending as the cards appear."
+        "context": "جَنَّة, a garden. جَنَّتَانِ, two gardens. Now جَنَّٰتٌ — gardens, many of them. The ة gives way to ـَاتٌ in marfu; mansub and majrur share ـَاتٍ. Spot that shared ending as the cards appear."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "rooted",
+        "teaches": [
+          "plural"
+        ],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -569,14 +729,26 @@
       "screenType": "examples",
       "status": "available",
       "intro": {
-        "arabic": "وَتِلْكَ الْأَيَّامُ نُدَاوِلُهَا بَيْنَ النَّاسِ",
+        "arabic": "وَعِبَادُ ٱلرَّحْمَٰنِ ٱلَّذِينَ يَمْشُونَ عَلَى ٱلْأَرْضِ هَوْنًا",
         "reference": {
-          "surahId": 3,
-          "ayahNo": 140
+          "surahId": 25,
+          "ayahNo": 63
         },
-        "translation": "And these days We alternate among the people.",
-        "highlight": "الْأَيَّامُ",
-        "context": "الْأَيَّامُ — the days — belong to Allah, and He rotates them between people. No one holds victory forever; no one holds hardship forever. The moment you recognize this word in the Quran, you feel the rhythm of this great divine assurance."
+        "translation": "And the servants of the Most Merciful are those who walk upon the earth humbly.",
+        "highlight": "عِبَادُ",
+        "context": "عِبَادُ — servants. One servant is عَبْد; you said نَعْبُدُ, we worship, in Al-Fatiha. No ـُونَ, no ـَاتٌ here: the letters ع-ب-د stay, but the shape inside the word is rebuilt. And whose servants? ٱلرَّحْمَٰنِ — from ر-ح-م, the root of رَحْمَة and رَحِيم."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "rooted",
+        "teaches": [
+          "plural"
+        ],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -598,6 +770,17 @@
         "highlight": "ٱلْكِتَٰبُ",
         "patternPart": "ٱلْ",
         "context": "ٱلْكِتَٰبُ — the Book. Not a book among many: the particular one Allah is pointing to. The ال at the front is what makes it definite — and notice there is no tanween on the end. When ال arrives, tanween leaves."
+      },
+      "quiz": {
+        "ruleDimension": "definiteness",
+        "ruleTarget": "rooted",
+        "teaches": [
+          "definite"
+        ],
+        "ruleOptions": [
+          "Definite (ma'rifah)",
+          "Indefinite (nakirah)"
+        ]
       }
     },
     {
@@ -618,6 +801,16 @@
         "translation": "Say: He is Allah, the One.",
         "highlight": "هُوَ",
         "context": "هُوَ — He. Just that. No explanation needed before the name; the pronoun alone carries total weight. Arabic lets you build the most complete declaration — \"He is Allah, the One\" — with no verb, just pure presence."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -638,6 +831,16 @@
         "translation": "And it is nothing but a reminder to humanity.",
         "highlight": "هِيَ",
         "context": "هِيَ — it is. This entire Quran, this revelation, this fire in the heart — is nothing but a reminder. Not a burden, not a law code, but a reminder of something the soul once knew and needs to return to."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -658,6 +861,16 @@
         "translation": "You are only a warner.",
         "highlight": "أَنتَ",
         "context": "The Prophet ﷺ was told: you are only a warner — nothing more, nothing less. No pressure to force hearts open; the task was simply to carry the message and deliver it clearly. There is deep relief in that simplicity."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -678,6 +891,16 @@
         "translation": "While you are staying for worship in the mosques.",
         "highlight": "عَاكِفُونَ",
         "context": "عَاكِفُونَ — people who have set aside the world to dwell in the house of Allah. The word paints the image of a community that chose God over everything else, staying put in devotion. This is the kind of people the Quran speaks to."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -698,6 +921,16 @@
         "translation": "I am only a man like you.",
         "highlight": "أَنَا",
         "context": "The greatest human being who ever lived said: أَنَا بَشَرٌ — I am a man, just like you. The Prophet ﷺ was commanded to announce his humanity, not his superiority. This is where the miracle of the Quran becomes undeniable: it comes through someone who makes no claim to divinity."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -718,6 +951,16 @@
         "translation": "And we are Muslims, submitting to Him.",
         "highlight": "مُسْلِمُونَ",
         "context": "Ibrahim and his sons declared together: we, all of us, are submitters — مُسْلِمُونَ. Submission passed from father to son, generation to generation, as a living gift. When you read this word, you are joining a lineage of those who chose Allah."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -738,6 +981,15 @@
         "translation": "This is a clear statement for the people.",
         "highlight": "هَٰذَا",
         "context": "هَٰذَا بَيَانٌ — This is clarity. Allah points at the Quran and says: this, right here, is a clear statement for all people. Not hidden, not cryptic, not reserved for scholars — a declaration open to everyone."
+      },
+      "quiz": {
+        "ruleDimension": "gender",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Masculine",
+          "Feminine"
+        ]
       }
     },
     {
@@ -758,6 +1010,15 @@
         "translation": "He said: This is a she-camel.",
         "highlight": "هَٰذِهِ",
         "context": "Prophet Salih pointed to the she-camel standing before his people and said simply: هَٰذِهِ نَاقَةٌ — this is a sign of Allah. A miracle in plain sight. One act of pointing, one sentence. Some still refused to see."
+      },
+      "quiz": {
+        "ruleDimension": "gender",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Masculine",
+          "Feminine"
+        ]
       }
     },
     {
@@ -778,6 +1039,16 @@
         "translation": "And these rivers flowing beneath me.",
         "highlight": "هَٰذِهِ",
         "context": "Pharaoh pointed at his rivers and said: are these not mine? He mistook what Allah placed beneath him for his own possession. The rivers were real — his claim over them was the delusion that destroyed him."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -798,6 +1069,16 @@
         "translation": "These are two adversaries who have disputed about their Lord.",
         "highlight": "هَٰذَانِ",
         "context": "هَٰذَانِ خَصْمَانِ — these two adversaries disputed about their Lord. On the Day of Judgment it will become clear that those who believed and those who denied were always in a contest, even when the world seemed not to notice."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -818,6 +1099,16 @@
         "translation": "Indeed, these are my guests, so do not shame me.",
         "highlight": "هَٰؤُلَاءِ",
         "context": "Prophet Lut called to his people: هَٰؤُلَاءِ ضَيْفِي — these are my guests. He defended them with his honor and his name. The urgency in that pointing word cuts through fourteen centuries. These people — right here — are under my protection."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -838,6 +1129,15 @@
         "translation": "But the clothing of righteousness — that is best.",
         "highlight": "ذَٰلِكَ",
         "context": "ذَٰلِكَ خَيْرٌ — that is best. Allah points not at wealth, not at beauty, not at status, but at the garment you wear inside: the clothing of taqwa. What cannot be seen by others is what He values most."
+      },
+      "quiz": {
+        "ruleDimension": "gender",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Masculine",
+          "Feminine"
+        ]
       }
     },
     {
@@ -858,6 +1158,16 @@
         "translation": "So those are two proofs from your Lord.",
         "highlight": "فَذَانِكَ",
         "context": "Allah gave Musa two miracles — not one, but two — and pointed at them both: فَذَانِكَ. Two undeniable proofs from your Lord. When Allah supports one of His prophets, He doubles the evidence."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -878,6 +1188,15 @@
         "translation": "That was a nation which has passed on.",
         "highlight": "تِلْكَ",
         "context": "تِلْكَ — that. Nations rise, nations fall, and Allah points at them from a distance of time: they have passed. The comfort in this is real: you do not carry the weight of those who came before. Your deeds are yours alone."
+      },
+      "quiz": {
+        "ruleDimension": "gender",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Masculine",
+          "Feminine"
+        ]
       }
     },
     {
@@ -898,6 +1217,16 @@
         "translation": "These are the verses of the wise Book.",
         "highlight": "تِلْكَ",
         "context": "Allah begins Surah Yunus by gesturing at His own words: تِلْكَ — those verses, of the Wise Book. Every ayah of the Quran has already been weighed with perfect wisdom before it ever reached you."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -918,6 +1247,16 @@
         "translation": "Those are the companions of Paradise.",
         "highlight": "أُولَٰئِكَ",
         "context": "أُولَٰئِكَ — those. The pointing word takes us slightly forward, as if showing a group already ahead of us. Those are the companions of Paradise. Allah is showing you a destination — and extending an invitation to join them."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -938,6 +1277,15 @@
         "translation": "Hajj is during well-known months.",
         "highlight": "الْحَجُّ",
         "context": "الْحَجُّ — the Hajj. Allah defines the greatest pilgrimage of a believer's life in a single, sweeping phrase: specific months, known and fixed. The simplicity of how He communicates this is itself a mercy — clear guidance for a journey millions undertake."
+      },
+      "quiz": {
+        "ruleDimension": "definiteness",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Definite (ma'rifah)",
+          "Indefinite (nakirah)"
+        ]
       }
     },
     {
@@ -958,6 +1306,16 @@
         "translation": "Guide us to the straight path.",
         "highlight": "الْمُسْتَقِيمَ",
         "context": "الْمُسْتَقِيمَ — the straight one. Not any path, not a path that merely feels right, but the one that is upright and true. We ask for this in every unit of every prayer. When you recognize that this word is describing the path, you feel how specific and how urgent this dua really is."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -978,6 +1336,15 @@
         "translation": "And to Allah belong the best names.",
         "highlight": "الْحُسْنَىٰ",
         "context": "الْأَسْمَاءُ الْحُسْنَىٰ — the most beautiful names. They all belong to Allah alone. Each one is a window into a different dimension of who He is. When you call on Him by any of those names, you are reaching toward His perfection."
+      },
+      "quiz": {
+        "ruleDimension": "gender",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Masculine",
+          "Feminine"
+        ]
       }
     },
     {
@@ -998,6 +1365,16 @@
         "translation": "And Allah is Forgiving and Merciful.",
         "highlight": "غَفُورٌ رَّحِيمٌ",
         "context": "غَفُورٌ رَّحِيمٌ — Forgiving, Merciful. Allah does not just forgive; He is a Forgiver by nature. He does not just show mercy; He is the Merciful One. The Quran closes hundreds of ayahs with these two names together, as if to say: no matter what came before in this verse, this is who I am."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1018,6 +1395,16 @@
         "translation": "And the good land — its vegetation comes forth by permission of its Lord.",
         "highlight": "الْبَلَدُ الطَّيِّبُ",
         "context": "Good soil produces good fruit — بِإِذْنِ رَبِّهِ, by the permission of its Lord. The description comes first: الْبَلَدُ الطَّيِّبُ, the good land. Allah is telling you that what grows depends entirely on the condition of the ground you start with."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1038,6 +1425,15 @@
         "translation": "That Book — there is no doubt in it.",
         "highlight": "ذَٰلِكَ الْكِتَابُ",
         "context": "ذَٰلِكَ الْكِتَابُ — That Book. Allah points at the Quran with total certainty and no hesitation: not a trace of doubt in it. When you read those two words together, you are standing at the entrance to the most confident declaration in all of human literature."
+      },
+      "quiz": {
+        "ruleDimension": "definiteness",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Definite (ma'rifah)",
+          "Indefinite (nakirah)"
+        ]
       }
     },
     {
@@ -1058,6 +1454,16 @@
         "translation": "And they say: These are cattle and crops that are forbidden.",
         "highlight": "هَٰذِهِ",
         "context": "Those who rejected truth made up their own rules — هَٰذِهِ أَنْعَامٌ حِجْرٌ, \"these animals are forbidden.\" They pointed at Allah's creation and declared it off-limits by their own invention. No one has the right to forbid what Allah has not forbidden."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1078,6 +1484,16 @@
         "translation": "Indeed, this Quran guides to that which is most upright.",
         "highlight": "هَٰذَا الْقُرْآنَ",
         "context": "هَٰذَا الْقُرْآنَ — this Quran, right here — guides to what is most upright. Not somewhat upright, not generally good: أَقْوَمُ, the most straight and sound possible path. There is no higher road than the one this Book illuminates."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1098,6 +1514,16 @@
         "translation": "And [by] this secure city.",
         "highlight": "هَٰذَا الْبَلَدِ الْأَمِينِ",
         "context": "Allah swears by Mecca — هَٰذَا الْبَلَدِ الْأَمِينِ, this secure city. الْأَمِينِ: the trustworthy, the safe one. There is a city on earth that carries safety in its very name and nature. Allah chose it as the place where His final prophet ﷺ was born."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1118,6 +1544,16 @@
         "translation": "Master of the Day of Judgment.",
         "highlight": "يَوْمِ الدِّينِ",
         "context": "يَوْمِ الدِّينِ — the Day of Judgment. Every account will be settled, every right returned, every injustice answered. We recite this in every prayer — a constant reminder that this world is not the final word."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1138,6 +1574,16 @@
         "translation": "He will surely gather you for the Day of Resurrection.",
         "highlight": "يَوْمِ الْقِيَامَةِ",
         "context": "لَيَجْمَعَنَّكُمْ — He will surely, certainly gather you. The Day of Standing — يَوْمِ الْقِيَامَةِ — is a day of gathering: every soul that ever lived, in one place, before the One who created them all."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1158,6 +1604,16 @@
         "translation": "Indeed, the promise of Allah is truth.",
         "highlight": "وَعْدَ اللَّهِ",
         "context": "وَعْدَ اللَّهِ حَقٌّ — the promise of Allah is truth. Not hopeful, not probable — حَقٌّ, absolutely true. Every promise He has made — Paradise, accountability, mercy — is as real as the ground you stand on. More real, in fact."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1178,6 +1634,16 @@
         "translation": "Rather, both His hands are extended.",
         "highlight": "يَدَاهُ",
         "context": "يَدَاهُ مَبْسُوطَتَانِ — both His hands are open and extended in giving. This is Allah's response to those who said His hand is tied. The image is of a Lord whose generosity never closes, both hands outstretched toward His creation."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1198,6 +1664,16 @@
         "translation": "Muhammad is the Messenger of Allah.",
         "highlight": "رَّسُولُ اللَّهِ",
         "context": "رَّسُولُ اللَّهِ — the Messenger of Allah. Three Arabic words and an entire faith is declared. No elaborate theology, no chain of intermediaries. Muhammad is the one sent by Allah, and the message he carried is what you are learning to read."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1218,6 +1694,15 @@
         "translation": "Every soul will taste death.",
         "highlight": "كُلُّ نَفْسٍ",
         "context": "كُلُّ نَفْسٍ — every soul. Not most, not the careless ones only, but every single soul has an appointment. The reminder is not meant to frighten but to focus: if every soul has an end date, then every day is precious."
+      },
+      "quiz": {
+        "ruleDimension": "definiteness",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Definite (ma'rifah)",
+          "Indefinite (nakirah)"
+        ]
       }
     },
     {
@@ -1238,6 +1723,15 @@
         "translation": "All food was lawful to the Children of Israel.",
         "highlight": "كُلُّ الطَّعَامِ",
         "context": "كُلُّ الطَّعَامِ — all food — was once permitted to the Children of Israel. The restrictions came later, as a consequence of their own choices. Allah's default is ease and permission; it is wrongdoing that narrows what is allowed."
+      },
+      "quiz": {
+        "ruleDimension": "definiteness",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Definite (ma'rifah)",
+          "Indefinite (nakirah)"
+        ]
       }
     },
     {
@@ -1258,6 +1752,16 @@
         "translation": "And placed between the two seas a barrier.",
         "highlight": "بَيْنَ الْبَحْرَيْنِ",
         "context": "Allah placed a barrier between the two seas — بَيْنَ الْبَحْرَيْنِ — so that they do not mix, though they flow alongside each other. The barrier is invisible to the eye. How does water obey an unseen boundary? Because Allah commanded it."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1278,6 +1782,16 @@
         "translation": "All praise is due to Allah, Lord of the worlds.",
         "highlight": "رَبِّ الْعَالَمِينَ",
         "context": "رَبِّ الْعَالَمِينَ — Lord of the worlds. Not lord of one nation, one era, one kind of creature — but of every world that exists. Praising Him is the first act the Quran asks of you, because everything belongs to the one who owns everything."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1298,6 +1812,16 @@
         "translation": "Indeed, I wish to wed to you one of these two daughters of mine.",
         "highlight": "ابْنَتَيَّ",
         "context": "ابْنَتَيَّ — my two daughters. The old man of Madyan offered his daughters in marriage to a stranger who had just shown kindness at the well — no contract, no conditions beyond honesty and work. Honor, generosity, and a father's care, all in one word."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1318,6 +1842,16 @@
         "translation": "Lord of the heavens and the earth.",
         "highlight": "رَّبِّ السَّمَاوَاتِ",
         "context": "رَبِّ السَّمَاوَاتِ — Lord of the heavens. The plural: skies upon skies, layers beyond what any eye has ever seen. All of it held in existence by One who is its Lord — رَبّ meaning not just ownership, but sustained, continuous care."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1338,6 +1872,16 @@
         "translation": "And recite to them the story of the two sons of Adam.",
         "highlight": "ابْنَيْ آدَمَ",
         "context": "ابْنَيْ آدَمَ — the two sons of Adam. The very first children on earth, the first family tension, the first act of envy. Their story is told so that all who come after them would recognize these two paths — and choose the right one."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1358,6 +1902,16 @@
         "translation": "May the two hands of Abu Lahab perish.",
         "highlight": "يَدَا أَبِي لَهَبٍ",
         "context": "يَدَا أَبِي لَهَبٍ — the two hands of Abu Lahab, may they perish. The hands that reached out to harm the Prophet ﷺ and obstruct the message. An entire surah was revealed naming one man, a warning preserved in the Quran until the Day of Judgment."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1378,6 +1932,16 @@
         "translation": "Those are the companions of Paradise.",
         "highlight": "أَصْحَابُ الْجَنَّةِ",
         "context": "أَصْحَابُ الْجَنَّةِ — the companions of Paradise. Not visitors, not passers-through, but people who belong there, who are at home there. This is the outcome Allah promises to those who believe and do good."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1398,6 +1962,16 @@
         "translation": "These are the verses of Allah.",
         "highlight": "آيَاتُ اللَّهِ",
         "context": "آيَاتُ اللَّهِ — the verses of Allah. Each ayah of the Quran is literally a sign, a pointer toward something real and true. When you read آيَاتُ اللَّهِ as one unit, you are meeting the Quran as it describes itself: signs that belong entirely to God."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1418,6 +1992,16 @@
         "translation": "That is for one whose family is not present at the Sacred Mosque.",
         "highlight": "حَاضِرِي الْمَسْجِدِ",
         "context": "حَاضِرِي الْمَسْجِدِ الْحَرَامِ — those present at the Sacred Mosque. The rulings of the Quran are personal and specific: they account for whether you are near Mecca or far from it. Allah's law knows your actual situation and answers it with precision and mercy."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1438,6 +2022,16 @@
         "translation": "Gardens of perpetual residence which they will enter.",
         "highlight": "جَنَّاتُ عَدْنٍ",
         "context": "جَنَّاتُ عَدْنٍ — Gardens of settling in forever. Not a visit, not a temporary reward, but a forever home. The word عَدْن carries the sense of dwelling, of roots planted deep. This is what awaits the righteous: a home they will never have to leave."
+      },
+      "quiz": {
+        "ruleDimension": "number",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Singular",
+          "Dual",
+          "Plural"
+        ]
       }
     },
     {
@@ -1458,6 +2052,18 @@
         "translation": "Indeed, He is able to return him.",
         "highlight": "رَجْعِهِ",
         "context": "رَجْعِهِ — his return. Allah is speaking about the resurrection of the human being: He is completely able to bring him back. No soul disappears; every soul has an appointed return. The pronoun هُ binds that soul to its resurrection personally."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1478,6 +2084,18 @@
         "translation": "By the sun and its brightness.",
         "highlight": "ضُحَاهَا",
         "context": "وَالشَّمْسِ وَضُحَاهَا — by the sun and its own morning brightness. Allah swears by the light that belongs to the sun itself. Even creation bears witness to a truth far larger than itself."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1498,6 +2116,18 @@
         "translation": "And We raised high for you your mention.",
         "highlight": "ذِكْرَكَ",
         "context": "ذِكْرَكَ — your mention. Allah raised it high for the Prophet ﷺ whose name is spoken billions of times a day, in every corner of the earth, in every call to prayer. When you learn that كَ means \"your\", you hear Allah personally addressing the one He loves most after Him."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1518,6 +2148,18 @@
         "translation": "O Maryam, be devoutly obedient to your Lord.",
         "highlight": "لِرَبِّكِ",
         "context": "Allah speaks to Maryam directly — your Lord, لِرَبِّكِ. He knows her name. He calls on her personally. The one who devoted herself entirely to worship was called to give even more. There is something profoundly moving about a Lord who speaks to His servant with such directness."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1538,6 +2180,18 @@
         "translation": "And below them both are two other gardens.",
         "highlight": "دُونِهِمَا",
         "context": "Below the first two gardens are two more — four gardens in total. دُونِهِمَا: below them both, a second tier of Paradise. For those who feared their Lord, the generosity just keeps expanding. What Allah promises for the righteous has no ceiling."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1558,6 +2212,18 @@
         "translation": "So which of the favors of your Lord would you both deny?",
         "highlight": "رَبِّكُمَا",
         "context": "رَبِّكُمَا — your Lord, the Lord of both of you. This refrain echoes through Surah Ar-Rahman thirty-one times, addressed to mankind and jinn together. Allah is asking both of His creations: which of My gifts will you deny? The only honest answer is: none."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1578,6 +2244,18 @@
         "translation": "Allah has set a seal upon their hearts.",
         "highlight": "قُلُوبِهِمْ",
         "context": "قُلُوبِهِمْ — their hearts. Allah sealed them — not arbitrarily, but as a consequence of their own choice to refuse. The heart is not a passive organ in the Quran: it is the seat of sight and decision. A sealed heart cannot receive the light that is right in front of it."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1598,6 +2276,18 @@
         "translation": "And not to expose their adornment.",
         "highlight": "زِينَتَهُنَّ",
         "context": "زِينَتَهُنَّ — their adornment. This is a command of protection and dignity: a woman's beauty is her own. The pronoun هُنَّ makes the ownership clear — it belongs to them, not to public display."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1618,6 +2308,18 @@
         "translation": "Indeed, the most noble of you in the sight of Allah is the most righteous of you.",
         "highlight": "أَكْرَمَكُمْ",
         "context": "أَكْرَمَكُمْ — the most noble of you. Not the richest, not the most powerful, not the most beautiful. The most noble in Allah's sight is the one most aware of Him. Every human ranking system is overturned in a single phrase."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1638,6 +2340,18 @@
         "translation": "And abide in your houses.",
         "highlight": "بُيُوتِكُنَّ",
         "context": "بُيُوتِكُنَّ — your homes. The command was addressed to the wives of the Prophet ﷺ, honored women in honored homes. The pronoun كُنَّ marks each home as theirs — places of dignity, presence, and purpose."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1658,6 +2372,18 @@
         "translation": "Say: Indeed, my prayer and my rites of sacrifice are for Allah.",
         "highlight": "صَلَاتِي",
         "context": "صَلَاتِي — my prayer. Not prayer in general, but mine, personally offered. The Prophet ﷺ was told to make this declaration of total dedication. When you pray, you too are saying: this is mine to give, and I give it entirely to Allah."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1678,6 +2404,18 @@
         "translation": "Our Lord, give us in this world that which is good.",
         "highlight": "رَبَّنَا",
         "context": "رَبَّنَا — Our Lord. The most beloved form of address to Allah in the Quran: personal, plural, intimate. Not \"the God\" in the abstract, but Our Lord — the one who belongs to us and to whom we belong. This is the opening of the walking believer's dua."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [
+          "possessive"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1698,6 +2436,16 @@
         "translation": "And they said: Our hearts are wrapped.",
         "highlight": "قُلُوبُنَا غُلْفٌ",
         "context": "قُلُوبُنَا غُلْفٌ — our hearts are wrapped, covered. Those who rejected the message said this as an excuse. But the Quran records it as a warning: the most dangerous condition is a heart that has built a wall around itself and called that wall a virtue."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1718,6 +2466,16 @@
         "translation": "Indeed, Allah is my Lord and your Lord.",
         "highlight": "رَبِّي وَرَبُّكُمْ",
         "context": "رَبِّي وَرَبُّكُمْ — my Lord and your Lord. Isa ﷺ declared this himself: the one I worship is the same one you must worship. The message of every prophet was the same, the Lord of every prophet was the same. This phrase unifies the entire prophetic tradition in six letters."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1738,6 +2496,16 @@
         "translation": "His wealth will not avail him, nor what he gained.",
         "highlight": "مَالُهُ",
         "context": "مَالُهُ — his wealth. Abu Lahab had so much, and none of it helped him in the end. مَالُهُ وَمَا كَسَبَ: everything he owned and everything he earned. On that Day, all of it was worthless. Wealth that is not put in service of truth serves only itself."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1758,6 +2526,16 @@
         "translation": "And remembers the name of his Lord and prays.",
         "highlight": "رَبِّهِ",
         "context": "رَبِّهِ — his Lord. The successful person is described by this: he remembers the name of his Lord and prays. رَبِّهِ — the pronoun makes the Lord personal, his Lord. That intimacy between servant and Lord is what moves a person from knowing to doing."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1778,6 +2556,16 @@
         "translation": "Confirming that which was before it.",
         "highlight": "يَدَيْهِ",
         "context": "بَيْنَ يَدَيْهِ — between its two hands, meaning \"what came before it.\" The Quran describes itself as confirming the scriptures that preceded it. It does not cancel what came before — it stands as the final witness to the same truth that every prophet carried."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1798,6 +2586,16 @@
         "translation": "To warn of severe punishment from Him.",
         "highlight": "لَّدُنْهُ",
         "context": "مِن لَّدُنْهُ — from directly beside Him, from His very presence. The warning in the Quran does not come from a distant authority — it comes from Allah Himself, immediately and personally. There is no distance between Him and what He is saying to you."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1818,6 +2616,16 @@
         "translation": "And when Ibrahim said to his father Azar…",
         "highlight": "لِأَبِيهِ",
         "context": "لِأَبِيهِ — to his father. Ibrahim ﷺ spoke words of gentle concern to the man who worshipped idols and stood against his mission. He still called him أَبِي — my father. Love for family does not end simply because conviction points in a different direction."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1838,6 +2646,16 @@
         "translation": "And to the people of Aad We sent their brother Hud.",
         "highlight": "أَخَاهُمْ",
         "context": "أَخَاهُمْ — their brother. Allah sent the prophet Hud from among the people of Aad themselves, someone they knew and grew up with. Every prophet came from within his own community. The call to truth always comes from someone close."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1855,6 +2673,16 @@
         "translation": "Her father-in-law is a generous man. (classical example)",
         "highlight": "حَمُوهَا",
         "context": "Interestingly, حَم — father-in-law — never appears in the Quran itself. This is one small corner of the Arabic language that the Quran did not directly preserve, a gentle reminder that the language is vast and the Quran chose its words with perfect precision."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1875,6 +2703,16 @@
         "translation": "Like one who stretches his hands toward water to reach his mouth.",
         "highlight": "فَاهُ",
         "context": "فَاهُ — his mouth. The one who calls upon anything other than Allah is compared to someone stretching both hands toward water, hoping it will somehow reach their mouth with nothing to carry it there. The image of that reaching, helpless فَاهُ stays with you long after the ayah ends."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1895,6 +2733,16 @@
         "translation": "And Allah is the possessor of great bounty.",
         "highlight": "ذُو الْفَضْلِ",
         "context": "ذُو الْفَضْلِ الْعَظِيمِ — the possessor of tremendous bounty. Not just generous, but the Owner of generosity itself. All goodness flows from Him. Whatever blessing has entered your life arrived through this hand."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1915,6 +2763,16 @@
         "translation": "And We blessed him and Ishaq — and among their descendants…",
         "highlight": "ذُرِّيَّتِهِمَا",
         "context": "ذُرِّيَّتِهِمَا — their descendants. Allah blessed Ibrahim and Ishaq, then extended that blessing forward through their generations. You reading this today may be among the heirs of that dua. Blessings from righteous ancestors flow far into time."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1935,6 +2793,16 @@
         "translation": "In their hearts is a disease.",
         "highlight": "قُلُوبِهِم",
         "context": "قُلُوبِهِمْ — their hearts. The Quran diagnoses a sickness not of the body but of the heart that has learned to perform belief while doubting it. One of the Quran's starkest warnings: a sick heart does not always know it is sick."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1955,6 +2823,16 @@
         "translation": "And not to expose their adornment except to their husbands.",
         "highlight": "لِبُعُولَتِهِنَّ",
         "context": "لِبُعُولَتِهِنَّ — to their husbands. The list of those to whom a woman may reveal her adornment is specific, careful, and protective. The word بُعُولَتِهِنَّ for husbands is ancient and dignified — it carries the weight of responsibility as much as relationship."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1975,6 +2853,16 @@
         "translation": "Whoever follows My guidance — no fear will there be upon them.",
         "highlight": "هُدَايَ",
         "context": "هُدَايَ — My guidance. Allah calls it His own. This is not human wisdom or cultural tradition — it is guidance from Allah Himself. Whoever follows it will know no fear and no grief. The promise is absolute: follow My guidance, and you are safe."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -1995,6 +2883,16 @@
         "translation": "O my dear son, do not associate anything with Allah.",
         "highlight": "بُنَيَّ",
         "context": "بُنَيَّ — my dear son. The first word Luqman speaks to his child is an expression of love: my dear son. Then comes the greatest advice a father can give. The intimacy comes before the instruction. This is how the Quran models the relationship between wisdom and affection."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -2015,6 +2913,16 @@
         "translation": "Ibrahim said: My Lord is the one who gives life and causes death.",
         "highlight": "رَبِّيَ",
         "context": "رَبِّيَ — my Lord. Ibrahim ﷺ said this standing before a king who believed he had power over life and death. Without hesitation: my Lord is the one who truly gives life and causes death — not you. رَبِّيَ: personal, possessive, unafraid."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "first",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -2035,6 +2943,16 @@
         "translation": "Master of the Day of Judgment.",
         "highlight": "مَالِكِ يَوْمِ الدِّينِ",
         "context": "مَالِكِ يَوْمِ الدِّينِ — Master of the Day of Judgment. Three words, and one of the most weight-bearing phrases in all of human language. Every account will be settled on that Day by the One who owns it. We recite this in every prayer so that we never forget who holds the final word."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -2055,6 +2973,16 @@
         "translation": "And your Lord is the Forgiving, the possessor of mercy.",
         "highlight": "رَبُّكَ الْغَفُورُ",
         "context": "رَبُّكَ الْغَفُورُ — your Lord, the Forgiving One. Not \"the Lord\" in some general sense, but yours — directly, personally. And He is الْغَفُورُ: the one who forgives constantly and thoroughly. This is who is waiting for your return."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -2075,6 +3003,16 @@
         "translation": "Indeed I fear, if I should disobey my Lord, the punishment of a tremendous Day.",
         "highlight": "عَذَابَ يَوْمٍ عَظِيمٍ",
         "context": "عَذَابَ يَوْمٍ عَظِيمٍ — the punishment of a tremendous Day. The Prophet ﷺ was told to say: I fear this. Not because fear paralyzes, but because it keeps you honest. The one who fears a tremendous Day lives today with tremendous care."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -2095,6 +3033,16 @@
         "translation": "So let them not approach the Sacred Mosque after this, their year.",
         "highlight": "عَامِهِمْ هَٰذَا",
         "context": "عَامِهِمْ هَٰذَا — this year of theirs. A specific moment in history: the year when the Sacred Mosque was permanently given back to those who honored it. Allah speaks about time and place with precision. Some thresholds, once crossed, are not crossed again."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -2115,6 +3063,16 @@
         "translation": "…to produce the like of this Quran.",
         "highlight": "بِمِثْلِ هَٰذَا الْقُرْآنِ",
         "context": "بِمِثْلِ هَٰذَا الْقُرْآنِ — the like of this Quran. All of mankind and all of jinn together cannot produce it. The challenge has stood for fourteen centuries, unanswered. What you are learning to read is inimitable."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -2135,6 +3093,18 @@
         "translation": "In the name of Allah, the Most Gracious, the Most Merciful.",
         "highlight": "بِسْمِ",
         "context": "بِسْمِ اللَّهِ — in the name of Allah. Every surah of the Quran begins here. Every significant act in a believer's life begins here. Before anything, I invoke His name. Before I begin, He is already present."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "last",
+        "teaches": [
+          "jarPrefix"
+        ],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -2155,6 +3125,16 @@
         "translation": "And remember your Lord within yourself, humbly and with fear, in the mornings and the evenings.",
         "highlight": "بِالْغُدُوِّ وَالْآصَالِ",
         "context": "بِالْغُدُوِّ وَالْآصَالِ — in the mornings and the evenings. Allah tells you to remember Him at both ends of the day, privately, humbly, without raising your voice. Whatever fills the hours between, the day begins and ends with Him."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -2175,6 +3155,16 @@
         "translation": "Recite in the name of your Lord who created.",
         "highlight": "بِاسْمِ رَبِّكَ",
         "context": "بِاسْمِ رَبِّكَ — in the name of your Lord. The very first word of revelation was a command to read, and it began here: in His name, the One who created you. Before any knowledge, before any word, the starting point is Him."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "any",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -2195,6 +3185,16 @@
         "translation": "They said: By Allah, indeed you are in your same old error.",
         "highlight": "تَاللَّهِ",
         "context": "تَاللَّهِ — By Allah. Even those who rejected Ya'qub ﷺ swore by Allah's name when they wanted to assert something serious. They knew, on some level, that His name is the most powerful oath there is. Yet they swore it while being wrong. Names are not magic — sincerity is what matters."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     },
     {
@@ -2215,6 +3215,16 @@
         "translation": "By time — indeed, mankind is in loss.",
         "highlight": "وَالْعَصْرِ",
         "context": "وَالْعَصْرِ — By time. Allah swears by it. Time is the one resource every human being is given equally, and nearly every human wastes it. What follows is barely three verses — yet it contains the entire formula for not being among the losers."
+      },
+      "quiz": {
+        "ruleDimension": "case",
+        "ruleTarget": "last",
+        "teaches": [],
+        "ruleOptions": [
+          "Marfu",
+          "Mansub",
+          "Majrur"
+        ]
       }
     }
   ],

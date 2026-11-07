@@ -5,6 +5,7 @@ import {
   ensureParticleIndex,
   findParticleOccurrences,
 } from '../lib/particles.js';
+import { ensurePhraseIndex, phraseForWord } from '../lib/phraseForms.js';
 import {
   describePhrase,
   ensureCorpus,
@@ -131,6 +132,26 @@ function buildOccurrenceRows(pageRefs) {
   }));
 }
 
+/** Highlight every word a dictionary phrase covers, not just the searched one. */
+function expandPhraseMatches(rows) {
+  return rows.map((row) => {
+    const extra = new Set();
+    for (const word of row.words) {
+      if (!word.matched) continue;
+      const phrase = phraseForWord(row.surahId, row.ayahNo, word.wordNo);
+      if (phrase) for (const n of phrase.wordNos) extra.add(n);
+    }
+    if (extra.size === 0) return row;
+    return {
+      ...row,
+      words: row.words.map((word) => ({
+        ...word,
+        matched: word.matched || extra.has(word.wordNo),
+      })),
+    };
+  });
+}
+
 /**
  * GET /api/phrase-occurrences?refs=2:255:1,2:255:2&offset=0&limit=25
  * GET /api/phrase-occurrences?refs=exact:2:255:1&offset=0&limit=25
@@ -164,7 +185,7 @@ router.get('/', async (req, res, next) => {
       );
 
     if (particleKey) {
-      await Promise.all([ensureCorpus(), ensureParticleIndex()]);
+      await Promise.all([ensureCorpus(), ensureParticleIndex(), ensurePhraseIndex()]);
 
       const { total, refs: pageRefs, entry } = findParticleOccurrences(
         particleKey,
@@ -175,7 +196,9 @@ router.get('/', async (req, res, next) => {
         return;
       }
 
-      const occurrences = await withWordGlosses(buildOccurrenceRows(pageRefs));
+      const occurrences = await withWordGlosses(
+        expandPhraseMatches(buildOccurrenceRows(pageRefs))
+      );
 
       res.json({
         phrase: entry.text,
@@ -201,7 +224,7 @@ router.get('/', async (req, res, next) => {
     }
 
     const { refs, mode, nominalCase } = parsed;
-    await ensureCorpus();
+    await Promise.all([ensureCorpus(), ensurePhraseIndex()]);
 
     const phrase = describePhrase(refs);
     if (!phrase) {
@@ -217,20 +240,22 @@ router.get('/', async (req, res, next) => {
     });
 
     const occurrences = await withWordGlosses(
-      pageRefs.map(({ surahId, ayahNo, wordNo }) => {
-        const matchedWordNos = new Set(phrase.offsets.map((d) => wordNo + d));
-        return {
-          surahId,
-          ayahNo,
-          startWordNo: wordNo,
-          endWordNo: wordNo + phrase.offsets[phrase.offsets.length - 1],
-          words: getAyahWords(surahId, ayahNo).map((w) => ({
-            wordNo: w.wordNo,
-            text: w.text,
-            matched: matchedWordNos.has(w.wordNo),
-          })),
-        };
-      })
+      expandPhraseMatches(
+        pageRefs.map(({ surahId, ayahNo, wordNo }) => {
+          const matchedWordNos = new Set(phrase.offsets.map((d) => wordNo + d));
+          return {
+            surahId,
+            ayahNo,
+            startWordNo: wordNo,
+            endWordNo: wordNo + phrase.offsets[phrase.offsets.length - 1],
+            words: getAyahWords(surahId, ayahNo).map((w) => ({
+              wordNo: w.wordNo,
+              text: w.text,
+              matched: matchedWordNos.has(w.wordNo),
+            })),
+          };
+        })
+      )
     );
 
     res.json({

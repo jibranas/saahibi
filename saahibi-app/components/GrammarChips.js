@@ -1,7 +1,9 @@
+import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { COLORS, RADII } from '../theme';
 import { grammarChips } from '../utils/grammar';
+import { useChipIntroActions } from './GrammarChipIntroContext';
 
 /**
  * The four-attribute "Grammatical details" grid from the design mockups:
@@ -18,12 +20,33 @@ export default function GrammarChips({
   onDark = false,
   /** Value-only pills in a single wrapping row — for tight reference strips. */
   compact = false,
+  /** When true, unseen chips get the grammar-chips intro callout. */
+  announce = false,
 }) {
   const chips = grammarChips(grammar, { chapterKey });
+  const chipIntro = useChipIntroActions();
+  const wrapRef = useRef(null);
+  const chipRefs = useRef({});
+  const labelsKey = chips.map((c) => c.label).join('|');
+  const shouldAnnounce = announce && !compact && labelsKey !== '';
+
+  useEffect(() => {
+    if (!shouldAnnounce || !chipIntro) return undefined;
+    return chipIntro.requestChipIntro({
+      labels: labelsKey.split('|'),
+      wrapRef,
+      chipRefs,
+    });
+  }, [shouldAnnounce, labelsKey, chipIntro]);
+
   if (chips.length === 0) return null;
 
   return (
-    <View style={[styles.wrap, compact && styles.wrapCompact]}>
+    <View
+      ref={wrapRef}
+      collapsable={false}
+      style={[styles.wrap, compact && styles.wrapCompact]}
+    >
       {showHeading && !compact ? (
         <Text style={styles.heading}>Grammatical details</Text>
       ) : null}
@@ -31,6 +54,10 @@ export default function GrammarChips({
         {chips.map((chip) => (
           <View
             key={chip.label}
+            ref={(node) => {
+              chipRefs.current[chip.label] = node;
+            }}
+            collapsable={false}
             style={[
               styles.chip,
               onSubtleCard && styles.chipOnSubtle,

@@ -1,14 +1,14 @@
 import { Router } from 'express';
 
 import { isDbConnected } from '../db.js';
+import { ensurePhraseIndex, phraseForWord } from '../lib/phraseForms.js';
+import { ensureCorpus } from '../lib/quranCorpus.js';
+import { pickMainSegment } from '../lib/quranStats.js';
 import { Morphology } from '../models/Morphology.js';
 
 const router = Router();
 
 const MAX_REFS = 40;
-
-/** POS codes that can carry the word's "main" grammatical identity. */
-const STEM_POS = new Set(['N', 'PN', 'ADJ', 'PRON', 'DEM', 'REL', 'V', 'IMPN']);
 
 function parseRefs(raw) {
   if (!raw) return null;
@@ -25,20 +25,6 @@ function parseRefs(raw) {
     refs.push({ surahId: bits[0], ayahNo: bits[1], wordNo: bits[2] });
   }
   return refs;
-}
-
-/**
- * Pick the segment that best represents the word: prefer one with a root,
- * then one with a nominal case, then any stem POS, then the last segment.
- */
-function pickMainSegment(segments) {
-  return (
-    segments.find((s) => s.Root && String(s.Root).trim() !== '') ??
-    segments.find((s) => s.NominalCase && String(s.NominalCase).trim() !== '') ??
-    segments.find((s) => STEM_POS.has(String(s.PartOfSpeech))) ??
-    segments[segments.length - 1] ??
-    null
-  );
 }
 
 function toWordPayload(ref, segments) {
@@ -93,6 +79,8 @@ router.get('/', async (req, res, next) => {
       return;
     }
 
+    await Promise.all([ensureCorpus(), ensurePhraseIndex()]);
+
     const records = await Morphology.find({
       $or: refs.map((r) => ({
         SurahId: r.surahId,
@@ -110,9 +98,16 @@ router.get('/', async (req, res, next) => {
       byWord.get(key).push(rec);
     }
 
-    const words = refs.map((ref) =>
-      toWordPayload(ref, byWord.get(`${ref.surahId}-${ref.ayahNo}-${ref.wordNo}`) ?? [])
-    );
+    const words = refs.map((ref) => {
+      const payload = toWordPayload(
+        ref,
+        byWord.get(`${ref.surahId}-${ref.ayahNo}-${ref.wordNo}`) ?? []
+      );
+      if (payload.found) {
+        payload.phrase = phraseForWord(ref.surahId, ref.ayahNo, ref.wordNo);
+      }
+      return payload;
+    });
 
     res.json({ words });
   } catch (err) {

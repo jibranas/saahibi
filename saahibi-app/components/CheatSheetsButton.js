@@ -5,22 +5,30 @@ import { COLORS, RADII } from '../theme';
 /**
  * Footer companion button that opens the cheat-card picker. Styled like a
  * small tilted paper sheet so it reads as "pull out a reference card".
+ * `compact` stacks the icon over a short label to sit beside the Vocab button.
  */
-export default function CheatSheetsButton({ onPress }) {
+export default function CheatSheetsButton({ onPress, compact = false }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Open cheat cards"
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.button,
+        compact && styles.buttonCompact,
+        pressed && styles.pressed,
+      ]}
     >
-      <View style={styles.pageIcon}>
+      <View style={[styles.pageIcon, compact && styles.pageIconCompact]}>
         <View style={styles.pageLine} />
         <View style={styles.pageLine} />
         <View style={[styles.pageLine, styles.pageLineShort]} />
       </View>
-      <Text style={styles.label} numberOfLines={1}>
-        Cheat cards
+      <Text
+        style={[styles.label, compact && styles.labelCompact]}
+        numberOfLines={1}
+      >
+        {compact ? 'Sheets' : 'Cheat cards'}
       </Text>
     </Pressable>
   );
@@ -44,6 +52,13 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 2,
   },
+  buttonCompact: {
+    flex: 1,
+    flexDirection: 'column',
+    gap: 3,
+    paddingVertical: 7,
+    paddingHorizontal: 6,
+  },
   pressed: {
     opacity: 0.8,
     transform: [{ scale: 0.98 }],
@@ -60,6 +75,11 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '-4deg' }],
     backgroundColor: COLORS.paperHighlight,
   },
+  pageIconCompact: {
+    height: 18,
+    width: 14,
+    paddingTop: 3.5,
+  },
   pageLine: {
     height: 1.4,
     borderRadius: 1,
@@ -75,5 +95,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.2,
     flexShrink: 1,
+  },
+  labelCompact: {
+    fontSize: 11,
   },
 });

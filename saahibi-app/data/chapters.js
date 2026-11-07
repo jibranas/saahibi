@@ -25,27 +25,11 @@ export function applyCurriculum(next) {
   return true;
 }
 
-/** Cheat-card lesson appended after the last lesson of these chapters. */
-export const CHEAT_CARD_LESSONS = {
-  foundations: {
-    key: 'cheat-card-particles',
-    simpleTitle: 'Cheat card',
-    title: 'Particles',
-    sheetKey: 'particles',
-    cheatCard: true,
-  },
-  'duals-plurals': {
-    key: 'cheat-card-muslim',
-    simpleTitle: 'Cheat card',
-    title: "Jam' Saalim — Muslim",
-    sheetKey: 'jam-saalim-muslim',
-    cheatCard: true,
-  },
+/** Cheat sheet unlocked when the learner completes each lesson. */
+export const CHEAT_CARD_UNLOCKS = {
+  'single-word-harf': 'particles',
+  'female-plural-intro': 'jam-saalim-muslim',
 };
-
-export function getCheatCardLesson(chapterKey) {
-  return CHEAT_CARD_LESSONS[chapterKey] ?? null;
-}
 
 export function getChapterByKey(key) {
   return CHAPTERS.find((chapter) => chapter.key === key) ?? null;
@@ -83,6 +67,17 @@ export function isChipUnlocked(label, chapterKey) {
   const unlockAt = chapterOrder(unlockKey);
   if (current < 0 || unlockAt < 0) return false;
   return current >= unlockAt;
+}
+
+/** Vocab is collected from this chapter onward (stable key, not a number). */
+export const VOCAB_START_CHAPTER_KEY = 'word-endings';
+
+export function isVocabUnlocked(chapterKey) {
+  const current = chapterOrder(chapterKey);
+  if (current < 0) return false;
+  const startAt = chapterOrder(VOCAB_START_CHAPTER_KEY);
+  // If the start chapter is ever renamed, fall back to "after the first".
+  return startAt < 0 ? current > 0 : current >= startAt;
 }
 
 /**

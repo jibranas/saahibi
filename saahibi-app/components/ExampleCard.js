@@ -9,18 +9,44 @@ import {
   View,
 } from 'react-native';
 
-import { getChapterForRule } from '../data/chapters';
-import { CLOUD_PALETTE, COLORS, FONTS, RADII } from '../theme';
+import { getChapterForRule, isVocabUnlocked } from '../data/chapters';
+import { COLORS, FONTS, RADII } from '../theme';
 import { fetchRootMeaning } from '../utils/rootMeaning';
 import { fetchWordGrammar, wordGrammarKey } from '../utils/wordGrammar';
 import { grammarChips, roleFromPartOfSpeech } from '../utils/grammar';
+import { registerExampleCardBack } from '../utils/exampleCardBack';
 import { fetchPhraseOccurrences, PAGE_SIZE } from '../utils/phraseOccurrences';
 import { playWordAudioSequence } from '../utils/wordAudio';
 import ArabicWord from './ArabicWord';
 import GrammarChips from './GrammarChips';
+import MeaningBars from './MeaningBars';
 import OccurrencesBack from './OccurrencesBack';
+import { OpenBookIcon } from './VocabButton';
+import { useVocab, useVocabActions } from './VocabContext';
+import {
+  formId,
+  formMeaning,
+  learnedFormsOf,
+  matchForm,
+  stripDiacritics,
+} from '../utils/vocab';
+
+// Root-meaning letters come back as "ر/ح/م"; vocab stores "رحم".
+function rootKey(root) {
+  return stripDiacritics(String(root ?? '')).replace(/[^\u0621-\u063F\u0641-\u064A\u0671]/g, '');
+}
+
+/** The corpus root a root-meaning payload was looked up by. */
+function payloadRootKey(entry) {
+  return rootKey(entry?.root ?? entry?.letters);
+}
 
 const FLIP_DURATION_MS = 350;
+// Lets the reveal scroll settle and the learner read the word before it flies.
+const VOCAB_FLY_DELAY_MS = 550;
+// Match VocabFlyLayer / VocabContext so the badge appears as words land.
+const VOCAB_FLIGHT_MS = 650;
+const VOCAB_STAGGER_MS = 120;
 
 function pickTranslationText(value) {
   if (!value) return null;
@@ -61,10 +87,12 @@ function SpeakerButton({ onPress }) {
 
 function WordGrammarBlock({
   word,
+  meaning,
   isOnly,
   chapterKey,
   ruleKey,
   onSubtleCard = false,
+  active = false,
 }) {
   const [expanded, setExpanded] = useState(isOnly);
   const grammar = word.grammar;
@@ -83,12 +111,13 @@ function WordGrammarBlock({
           grammar={grammar}
           chapterKey={chapterKey}
           onSubtleCard={onSubtleCard}
+          announce={active}
         />
       </View>
     ) : null;
   }
 
-  if (!grammar && !role) return null;
+  if (!grammar && !role && !meaning) return null;
 
   return (
     <Pressable
@@ -110,6 +139,9 @@ function WordGrammarBlock({
           <Text style={styles.wordBlockToggle}>{expanded ? '−' : '+'}</Text>
         ) : null}
       </View>
+      {meaning ? (
+        <Text style={styles.wordMeaning}>{meaning}</Text>
+      ) : null}
       {expanded && hasChips ? (
         <View style={styles.wordBlockBody}>
           <GrammarChips
@@ -117,6 +149,7 @@ function WordGrammarBlock({
             chapterKey={chapterKey}
             showHeading={false}
             onSubtleCard={onSubtleCard}
+            announce={active}
           />
         </View>
       ) : null}
@@ -124,83 +157,39 @@ function WordGrammarBlock({
   );
 }
 
-const CLOUD_MIN_SIZE = 13;
-const CLOUD_MAX_SIZE = 28;
-
-/** Same gloss always gets the same color, wherever it appears. */
-function cloudColor(text) {
-  let hash = 0;
-  for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return CLOUD_PALETTE[hash % CLOUD_PALETTE.length];
-}
-
-/** 0 for the rarest gloss, 1 for the most common; square root keeps small ones readable. */
-function cloudWeight(count, minCount, maxCount) {
-  if (maxCount <= minCount) return 0.4;
-  const span = Math.sqrt(maxCount) - Math.sqrt(minCount);
-  return (Math.sqrt(count) - Math.sqrt(minCount)) / span;
-}
-
-function CloudWord({ text, weight }) {
-  const size = Math.round(
-    CLOUD_MIN_SIZE + weight * (CLOUD_MAX_SIZE - CLOUD_MIN_SIZE)
-  );
-  const color = cloudColor(text);
-  const top = weight >= 0.75;
-  return (
-    <View
-      style={[
-        styles.cloudPill,
-        {
-          backgroundColor: top ? color.solid : color.soft,
-          paddingHorizontal: Math.round(size * 0.55),
-          paddingVertical: Math.round(size * 0.18),
-          borderRadius: size,
-        },
-      ]}
-    >
-      <Text
-        style={[
-          styles.cloudWord,
-          {
-            color: top ? COLORS.surface : color.text,
-            fontSize: size,
-            lineHeight: Math.round(size * 1.2),
-            fontWeight: weight >= 0.35 ? '800' : '700',
-          },
-        ]}
-      >
-        {text}
-      </Text>
-    </View>
-  );
-}
-
-function MeaningCloud({ cloud }) {
-  const counts = cloud.map((item) => item.count);
-  const minCount = Math.min(...counts);
-  const maxCount = Math.max(...counts);
-
+function MeaningCloud({ forms, cloud, learnedForms, currentForms }) {
   return (
     <View style={styles.cloudPanel}>
-      <Text style={styles.cloudTitle}>Meanings in the Quran</Text>
-      <Text style={styles.cloudHint}>
-        The bigger the word, the more often it is used in the Quran
-      </Text>
-      <View style={styles.cloud}>
-        {[...cloud].sort((a, b) => b.count - a.count).map((item, index) => (
-          <CloudWord
-            key={`${item.text}-${index}`}
-            text={item.text}
-            weight={cloudWeight(item.count, minCount, maxCount)}
-          />
-        ))}
-      </View>
+      <MeaningBars
+        forms={forms}
+        cloud={cloud}
+        learnedForms={learnedForms}
+        currentForms={currentForms}
+      />
     </View>
   );
 }
 
-function CardBack({ roots, loading, onFlipBack }) {
+function CardBack({ roots, currentForms, loading, onFlipBack }) {
+  const { entries } = useVocab();
+  const learnedByRoot = useMemo(() => {
+    const map = new Map();
+    if (roots.length === 0) return map;
+    const all = Object.values(entries ?? {});
+    for (const root of roots) {
+      const key = payloadRootKey(root);
+      if (!key || map.has(key)) continue;
+      map.set(
+        key,
+        learnedFormsOf(
+          all.filter((e) => e.root && rootKey(e.root) === key),
+          root
+        )
+      );
+    }
+    return map;
+  }, [roots, entries]);
+
   return (
     <View style={styles.backInner}>
       <View style={styles.backHeader}>
@@ -244,8 +233,13 @@ function CardBack({ roots, loading, onFlipBack }) {
                     {entry.transliteration}
                   </Text>
                 ) : null}
-                {entry.cloud?.length > 0 ? (
-                  <MeaningCloud cloud={entry.cloud} />
+                {entry.forms?.length > 0 || entry.cloud?.length > 0 ? (
+                  <MeaningCloud
+                    forms={entry.forms}
+                    cloud={entry.cloud}
+                    learnedForms={learnedByRoot.get(payloadRootKey(entry))}
+                    currentForms={currentForms}
+                  />
                 ) : null}
               </View>
             ))
@@ -289,6 +283,9 @@ export default function ExampleCard({
   ruleKey,
   noQuranExample = false,
   disableAudio = false,
+  active = true,
+  collectVocab = true,
+  showRootMeaning = true,
 }) {
   const chapterKey =
     chapterKeyProp ?? getChapterForRule(ruleKey)?.key ?? null;
@@ -344,35 +341,185 @@ export default function ExampleCard({
 
   const autoPlayedRef = useRef(false);
   useEffect(() => {
-    if (!autoPlay || autoPlayedRef.current || audioRefs.length === 0) return;
+    if (!autoPlay || !active || autoPlayedRef.current || audioRefs.length === 0) {
+      return;
+    }
     autoPlayedRef.current = true;
     playWordAudioSequence(audioRefs);
-  }, [autoPlay, audioRefs]);
+  }, [autoPlay, active, audioRefs]);
 
   const onPressSpeaker = useCallback(() => {
     if (audioRefs.length > 0) playWordAudioSequence(audioRefs);
   }, [audioRefs]);
 
+  // ----- vocab -----
+  const { recordCard, flyWords } = useVocabActions();
+  const phraseViewRef = useRef(null);
+  const recordedRef = useRef(false);
+  const grammarReady = noQuranExample || fetchedGrammar !== null;
+  const collectsVocab = collectVocab && isVocabUnlocked(chapterKey);
+  const [inVocab, setInVocab] = useState(false);
+  const inVocabAnim = useRef(new Animated.Value(0)).current;
+  const mountedRef = useRef(true);
+  useEffect(
+    () => () => {
+      mountedRef.current = false;
+    },
+    []
+  );
+  const showInVocab = useCallback(() => {
+    if (!mountedRef.current) return;
+    setInVocab(true);
+    Animated.spring(inVocabAnim, {
+      toValue: 1,
+      friction: 6,
+      tension: 90,
+      useNativeDriver: true,
+    }).start();
+  }, [inVocabAnim]);
+
+  useEffect(() => {
+    if (
+      !active ||
+      !collectsVocab ||
+      noQuranExample ||
+      !grammarReady ||
+      recordedRef.current
+    ) {
+      return undefined;
+    }
+    recordedRef.current = true;
+
+    const added = recordCard(
+      words.map((w, i) => ({
+        text: w.text,
+        grammar: w.grammar,
+        gloss: pickTranslationText(
+          Array.isArray(translations)
+            ? translations[i]
+            : words.length === 1
+              ? translations
+              : null
+        ),
+        surahId,
+        ayahNo,
+        wordNo: w.wordNo,
+      })),
+      { ruleKey }
+    );
+    if (added.length === 0) {
+      showInVocab();
+      return undefined;
+    }
+    setTimeout(
+      showInVocab,
+      VOCAB_FLY_DELAY_MS + VOCAB_FLIGHT_MS + (added.length - 1) * VOCAB_STAGGER_MS
+    );
+
+    // Not cancelled on cleanup: once words are recorded their flight should
+    // still land even if the card scrolls away first.
+    setTimeout(() => {
+      const node = phraseViewRef.current;
+      if (!node) {
+        flyWords(added, null);
+        return;
+      }
+      node.measureInWindow((x, y, width, height) => {
+        flyWords(added, width || height ? { x, y, width, height } : null);
+      });
+    }, VOCAB_FLY_DELAY_MS);
+    return undefined;
+  }, [
+    active,
+    collectsVocab,
+    noQuranExample,
+    grammarReady,
+    words,
+    translations,
+    surahId,
+    ayahNo,
+    ruleKey,
+    recordCard,
+    flyWords,
+    showInVocab,
+  ]);
+
   // ----- flip state -----
   // One flip animation serves both back faces; `backMode` decides which one
   // is rendered on the reverse side.
   const [flipped, setFlipped] = useState(false);
+  // 'back' from the moment a flip to root meaning or the Quran face is
+  // requested until the return animation settles. Swipe and hardware back
+  // use this, so they are caught during the flip and not only once it ends.
+  const [face, setFace] = useState('front');
   // While true, faces keep a native rotateY transform. Android cannot scroll
   // (or reliably receive touches) inside a view that still has that transform,
   // so we drop it once the flip animation settles.
   const [flipAnimating, setFlipAnimating] = useState(false);
   const [backMode, setBackMode] = useState('roots');
-  const [roots, setRoots] = useState(undefined);
-  const [loadingRoots, setLoadingRoots] = useState(false);
   const flipAnim = useRef(new Animated.Value(0)).current;
 
-  const rootsAvailable = words.some(
-    (w) => w.grammar?.root && String(w.grammar.root).trim() !== ''
+  // ----- root meanings -----
+  // Fetched up front: the front matches each word to its root's form.
+  const uniqueRoots = useMemo(
+    () => [
+      ...new Set(
+        words
+          .flatMap((w) => [w.grammar?.root, w.grammar?.phrase?.root])
+          .filter((r) => r && String(r).trim() !== '')
+      ),
+    ],
+    [words]
+  );
+  const rootsAvailable = uniqueRoots.length > 0;
+  const rootsKey = uniqueRoots.join('|');
+  const [rootData, setRootData] = useState(null);
+
+  useEffect(() => {
+    if (!grammarReady || !rootsKey) return undefined;
+    let cancelled = false;
+    Promise.all(
+      rootsKey
+        .split('|')
+        .map((root) => fetchRootMeaning({ root }).then((data) => [root, data]))
+    ).then((pairs) => {
+      if (!cancelled) setRootData(new Map(pairs));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [grammarReady, rootsKey]);
+
+  const roots = useMemo(
+    () => (rootData ? [...rootData.values()].filter(Boolean) : []),
+    [rootData]
+  );
+  const loadingRoots = rootsAvailable && rootData === null;
+
+  const wordForms = useMemo(
+    () =>
+      words.map((w) =>
+        matchForm(w, rootData?.get(w.grammar?.phrase?.root ?? w.grammar?.root))
+      ),
+    [words, rootData]
+  );
+  const wordMeanings = useMemo(
+    () =>
+      wordForms.map((form) => {
+        const meaning = formMeaning(form);
+        return meaning ? { form, meaning } : null;
+      }),
+    [wordForms]
+  );
+  const currentForms = useMemo(
+    () => new Set(wordForms.map(formId).filter(Boolean)),
+    [wordForms]
   );
 
   const animateFlip = useCallback(
     (toBack) => {
       setFlipAnimating(true);
+      if (toBack) setFace('back');
       Animated.timing(flipAnim, {
         toValue: toBack ? 180 : 0,
         duration: FLIP_DURATION_MS,
@@ -381,30 +528,11 @@ export default function ExampleCard({
         if (!finished) return;
         setFlipped(toBack);
         setFlipAnimating(false);
+        if (!toBack) setFace('front');
       });
     },
     [flipAnim]
   );
-
-  const loadRoots = useCallback(async () => {
-    if (roots !== undefined) return;
-    setLoadingRoots(true);
-    try {
-      const uniqueRoots = [
-        ...new Set(
-          words
-            .map((w) => w.grammar?.root)
-            .filter((r) => r && String(r).trim() !== '')
-        ),
-      ];
-      const results = await Promise.all(
-        uniqueRoots.map((root) => fetchRootMeaning({ root }))
-      );
-      setRoots(results.filter(Boolean));
-    } finally {
-      setLoadingRoots(false);
-    }
-  }, [roots, words]);
 
   // ----- occurrences -----
   const [occurrences, setOccurrences] = useState([]);
@@ -431,6 +559,12 @@ export default function ExampleCard({
     setLoadingOccurrences(false);
   }, [phraseRef]);
 
+  // Lesson cards arrive with a server-computed count; others (vocab) fetch it
+  // once in view so the button can still show "In the Quran · N".
+  useEffect(() => {
+    if (active && occurrenceCount == null && phraseRef) loadOccurrences();
+  }, [active, occurrenceCount, phraseRef, loadOccurrences]);
+
   const onLoadMoreOccurrences = useCallback(async () => {
     if (loadingMoreOccurrences || !phraseRef) return;
     setLoadingMoreOccurrences(true);
@@ -453,8 +587,7 @@ export default function ExampleCard({
     if (!rootsAvailable) return;
     setBackMode('roots');
     animateFlip(true);
-    loadRoots();
-  }, [rootsAvailable, animateFlip, loadRoots]);
+  }, [rootsAvailable, animateFlip]);
 
   const onShowOccurrences = useCallback(() => {
     if (!phraseRef) return;
@@ -466,6 +599,13 @@ export default function ExampleCard({
   const onFlipBack = useCallback(() => {
     animateFlip(false);
   }, [animateFlip]);
+
+  // Claim swipe and hardware back while this card is the one in view and the
+  // back face is showing, including while it is still animating closed.
+  useEffect(() => {
+    if (!active || face !== 'back') return undefined;
+    return registerExampleCardBack(onFlipBack);
+  }, [active, face, onFlipBack]);
 
   const frontRotate = flipAnim.interpolate({
     inputRange: [0, 180],
@@ -501,6 +641,9 @@ export default function ExampleCard({
 
   const translation = pickPhraseTranslation(translations);
   const isSingleWord = words.length === 1;
+  const frontMeaning = isSingleWord
+    ? wordMeanings[0]?.meaning ?? translation
+    : translation;
   const occurrencesAvailable = Boolean(phraseRef);
 
   return (
@@ -525,28 +668,53 @@ export default function ExampleCard({
                 {title}
               </Text>
             ) : null}
+            {inVocab ? (
+              <Animated.View
+                accessible
+                accessibilityLabel="Words on this card are in your vocab"
+                style={[
+                  styles.inVocab,
+                  {
+                    opacity: inVocabAnim,
+                    transform: [
+                      {
+                        scale: inVocabAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0.6, 1],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                <OpenBookIcon color={COLORS.primary} size={0.7} />
+                <Text style={styles.inVocabText}>In vocab</Text>
+              </Animated.View>
+            ) : null}
           </View>
 
-          <Text style={styles.phrase}>
-            {words.map((w, i) => (
-              <Text key={`${w.wordNo}-${i}`}>
-                {i > 0 ? ' ' : ''}
-                <ArabicWord
-                  text={w.text}
-                  root={w.grammar?.root}
-                  partOfSpeech={w.grammar?.partOfSpeech}
-                  fontSize={isSingleWord ? 46 : 38}
-                />
-              </Text>
-            ))}
-          </Text>
+          <View ref={phraseViewRef} collapsable={false}>
+            <Text style={styles.phrase}>
+              {words.map((w, i) => (
+                <Text key={`${w.wordNo}-${i}`}>
+                  {i > 0 ? ' ' : ''}
+                  <ArabicWord
+                    text={w.text}
+                    root={w.grammar?.root}
+                    partOfSpeech={w.grammar?.partOfSpeech}
+                    fontSize={isSingleWord ? 46 : 38}
+                  />
+                </Text>
+              ))}
+            </Text>
+          </View>
 
           <View style={styles.divider} />
 
           {noQuranExample ? (
             <Text style={styles.noQuranNote}>No example in the Quran</Text>
-          ) : translation ? (
-            <Text style={styles.translation}>“{translation}”</Text>
+          ) : frontMeaning ? (
+            <Text style={styles.translation}>“{frontMeaning}”</Text>
           ) : (
             <Text style={styles.translationMissing}>
               No translation available
@@ -560,16 +728,24 @@ export default function ExampleCard({
               chapterKey={chapterKey}
               ruleKey={ruleKey}
               onSubtleCard={noQuranExample}
+              active={active && !flipped}
             />
-          ) : ruleKey === 'ayahs-with-vpn' ? null : (
+          ) : (
             <View style={styles.wordBlocks}>
               {words.map((w, i) => (
                 <WordGrammarBlock
                   key={`${w.wordNo ?? w.text}-${i}`}
                   word={w}
+                  meaning={
+                    wordMeanings[i]?.meaning ??
+                    (Array.isArray(translations)
+                      ? pickTranslationText(translations[i])
+                      : null)
+                  }
                   chapterKey={chapterKey}
                   ruleKey={ruleKey}
                   onSubtleCard={noQuranExample}
+                  active={active && !flipped}
                 />
               ))}
             </View>
@@ -577,7 +753,7 @@ export default function ExampleCard({
 
           {!noQuranExample ? (
             <View style={styles.flipButtons}>
-              {rootsAvailable ? (
+              {rootsAvailable && showRootMeaning ? (
                 <Pressable
                   onPress={onShowRoots}
                   accessibilityRole="button"
@@ -637,7 +813,8 @@ export default function ExampleCard({
             />
           ) : (
             <CardBack
-              roots={roots ?? []}
+              roots={roots}
+              currentForms={currentForms}
               loading={loadingRoots}
               onFlipBack={onFlipBack}
             />
@@ -695,6 +872,25 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
     marginBottom: 8,
+  },
+  inVocab: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingLeft: 4,
+    paddingRight: 10,
+    paddingVertical: 3,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: COLORS.accent,
+  },
+  inVocabText: {
+    color: COLORS.primary,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
   title: {
     flexShrink: 1,
@@ -792,6 +988,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.4,
     textTransform: 'uppercase',
+  },
+  wordMeaning: {
+    marginTop: 2,
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
   },
   wordBlockToggle: {
     color: COLORS.textMuted,
@@ -908,46 +1110,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   cloudPanel: {
-    marginTop: 8,
-    backgroundColor: COLORS.paper,
-    borderRadius: RADII.xl,
-    paddingTop: 14,
-    paddingBottom: 14,
-    paddingHorizontal: 12,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  cloudTitle: {
-    color: COLORS.textSecondary,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  cloud: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-  },
-  cloudPill: {
-    maxWidth: '100%',
-  },
-  cloudWord: {
-    textAlign: 'center',
-  },
-  cloudHint: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginBottom: 14,
+    marginTop: 4,
   },
   backEmpty: {
     color: COLORS.onRoot,

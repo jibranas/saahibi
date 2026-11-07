@@ -28,8 +28,12 @@
  *                  collapsed pattern card; the full `rule` is spoken when
  *                  Details is expanded (and shown in the Details panel).
  *
+ *   - quiz:        added below from `./quizConfig.js` — how the lesson is quizzed.
+ *
  * NOTE: intro content is AI-curated and awaiting human review. Correct freely.
  */
+import { quizConfigFor } from './quizConfig.js';
+
 export const RULES = [
   {
     key: 'ayahs-with-vpn',
@@ -255,16 +259,16 @@ export const RULES = [
     screenType: 'examples',
     status: 'available',
     intro: {
-      arabic: 'إِنَّ ٱللَّهَ يَأْمُرُكُمْ أَن تَذْبَحُوا۟ بَقَرَةً',
+      arabic: 'وَمَآ أَرْسَلْنَٰكَ إِلَّا رَحْمَةً لِّلْعَٰلَمِينَ',
       reference: {
-        surahId: 2,
-        ayahNo: 67,
+        surahId: 21,
+        ayahNo: 107,
       },
-      translation: 'Indeed, Allah commands you to slaughter a cow.',
-      highlight: 'بَقَرَةً',
+      translation: 'And We have not sent you except as a mercy to the worlds.',
+      highlight: 'رَحْمَةً',
       patternPart: 'ةً',
       context:
-        'بَقَرَةً — a cow. No ال at the front, and the round ة at the end marks it as feminine. Musa ﷺ brought this simple command to his people, and a whole story unfolded from one indefinite noun.',
+        'رَحْمَةً — a mercy. You have already met رَحِيم, the Merciful, and the verb رَحِمَ, he had mercy. Same three letters ر-ح-م; now the round ة at the end marks a feminine noun: mercy itself. The Prophet ﷺ was sent as that mercy, to all the worlds.',
     },
   },
   {
@@ -278,16 +282,21 @@ export const RULES = [
     screenType: 'examples',
     status: 'available',
     intro: {
-      arabic: 'بَلْدَةٌ طَيِّبَةٌ وَرَبٌّ غَفُورٌ',
+      arabic: 'وَلَأَمَةٌ مُّؤْمِنَةٌ خَيْرٌ مِّن مُّشْرِكَةٍ',
       reference: {
-        surahId: 34,
-        ayahNo: 15,
+        surahId: 2,
+        ayahNo: 221,
       },
-      translation: 'A good land, and a forgiving Lord.',
-      highlight: 'طَيِّبَةٌ',
-      patternPart: 'ةٌ',
+      translation: '…a believing slave woman is better than a polytheist woman…',
+      highlights: ['مُّؤْمِنَةٌ', 'مُّشْرِكَةٍ'],
+      patterns: [
+        { highlight: 'مُّؤْمِنَةٌ', patternPart: 'ةٌ', label: 'Marfu' },
+        { highlight: 'مُّشْرِكَةٍ', patternPart: 'ةٍ', label: 'Majrur' },
+      ],
+      noticeSummary:
+        'The ة stays; its vowel shows the state — ةٌ marfu, ةً mansub, ةٍ majrur.',
       context:
-        'What a pairing: a good land and a Forgiving Lord. The people of Sheba were given every worldly blessing imaginable. طَيِّبَةٌ — pure and pleasant — was how their land was described. Yet they turned away. The lesson is not about the land but about what gratitude asks of you.',
+        'مُّؤْمِنَةٌ / مُّشْرِكَةٍ — two feminine nouns, two states in one line. مُؤْمِنَة comes from آمَنَ, he believed: a woman who believes. The ة stays on both; only the vowel on it changes. Watch for these two roots again when you reach the plurals.',
     },
   },
   {
@@ -334,7 +343,7 @@ export const RULES = [
       highlight: 'نِسَآءِ',
       patternPart: 'آءِ',
       context:
-        'نِسَآءِ — women. The ـاء at the end is the stretched alif, and it is the sign that this noun is feminine. Mary was chosen above the women of the worlds. Spot that ending whenever it closes a feminine noun.',
+        'نِسَآءِ — women. The ـاء at the end is the stretched alif, and it is the sign that this noun is feminine. In the ta marbuta lesson you met نِسْوَةٌ, women, from the same root — the meaning holds, only the feminine sign changed. Mary was chosen above the women of the worlds. Spot that ending whenever it closes a feminine noun.',
     },
   },
   {
@@ -348,16 +357,16 @@ export const RULES = [
     screenType: 'examples',
     status: 'available',
     intro: {
-      arabic: 'ذَٰلِكَ الْكِتَابُ لَا رَيْبَ فِيهِ هُدًى لِّلْمُتَّقِينَ',
+      arabic: 'وَذَكِّرْ فَإِنَّ ٱلذِّكْرَىٰ تَنفَعُ ٱلْمُؤْمِنِينَ',
       reference: {
-        surahId: 2,
-        ayahNo: 2,
+        surahId: 51,
+        ayahNo: 55,
       },
-      translation: 'That is the Book, no doubt in it — a guidance for the God-conscious.',
-      highlight: 'هُدًى',
-      patternPart: 'ًى',
+      translation: 'And remind, for indeed the reminder benefits the believers.',
+      highlight: 'ٱلذِّكْرَىٰ',
+      patternPart: 'ىٰ',
       context:
-        'هُدًى — guidance — is what this entire Book is. Not information, not rules, but direction for a soul trying to find its way. Notice who receives it: المتقين, those already turning toward Allah. Guidance comes to the one already reaching for it.',
+        'ٱلذِّكْرَىٰ — the reminder. Look at the first word: ذَكِّرْ, remind — a verb from the same letters ذ-ك-ر. One root, two words in one ayah: the action, and the thing itself, closed with ـَى. And who does the reminder benefit? ٱلْمُؤْمِنِينَ — the believers, from آمَنَ.',
     },
   },
   {
@@ -398,35 +407,35 @@ export const RULES = [
     intro: {
       ayahs: [
         {
-          arabic: 'فِيهِمَا عَيْنَانِ تَجْرِيَانِ',
-          translation: 'In both of them are two springs, flowing.',
-          reference: { surahId: 55, ayahNo: 50 },
-          highlight: 'عَيْنَانِ',
+          arabic: 'وَلِمَنْ خَافَ مَقَامَ رَبِّهِۦ جَنَّتَانِ',
+          translation: 'And for whoever fears standing before his Lord are two gardens.',
+          reference: { surahId: 55, ayahNo: 46 },
+          highlight: 'جَنَّتَانِ',
           label: 'Marfu',
         },
         {
-          arabic: 'أَلَمْ نَجْعَل لَّهُۥ عَيْنَيْنِ',
-          translation: 'Have We not made for him two eyes?',
-          reference: { surahId: 90, ayahNo: 8 },
-          highlight: 'عَيْنَيْنِ',
+          arabic: 'جَعَلْنَا لِأَحَدِهِمَا جَنَّتَيْنِ مِنْ أَعْنَٰبٍ',
+          translation: '…We gave one of them two gardens of grapevines…',
+          reference: { surahId: 18, ayahNo: 32 },
+          highlight: 'جَنَّتَيْنِ',
           label: 'Mansub',
         },
         {
-          arabic: 'عَيْنَيْنِ',
+          arabic: 'جَنَّتَيْنِ',
           translation: 'No example in the Quran',
-          highlight: 'عَيْنَيْنِ',
+          highlight: 'جَنَّتَيْنِ',
           label: 'Majrur',
         },
       ],
       patterns: [
-        { highlight: 'عَيْنَانِ', patternPart: 'َانِ', label: 'Marfu' },
-        { highlight: 'عَيْنَيْنِ', patternPart: 'َيْنِ', label: 'Mansub' },
-        { highlight: 'عَيْنَيْنِ', patternPart: 'َيْنِ', label: 'Majrur' },
+        { highlight: 'جَنَّتَانِ', patternPart: 'َانِ', label: 'Marfu' },
+        { highlight: 'جَنَّتَيْنِ', patternPart: 'َيْنِ', label: 'Mansub' },
+        { highlight: 'جَنَّتَيْنِ', patternPart: 'َيْنِ', label: 'Majrur' },
       ],
       noticeSummary:
         'Dual nouns: ـَانِ in marfu; ـَيْنِ in mansub and majrur.',
       context:
-        'عَيْنَانِ / عَيْنَيْنِ — marfu takes ـَانِ; mansub and majrur share ـَيْنِ. The Quran has marfu and mansub for this word; majrur looks the same as mansub, but there is no separate majrur example here.',
+        'جَنَّتَانِ / جَنَّتَيْنِ — you already know جَنَّة, a garden. Add ـَانِ and it becomes two gardens; in mansub and majrur it takes ـَيْنِ. The ة of جَنَّة opens back into a ت before the ending. The Quran has marfu and mansub for this word; majrur would look the same as mansub, but there is no separate majrur example here.',
     },
   },
   {
@@ -487,36 +496,36 @@ export const RULES = [
     intro: {
       ayahs: [
         {
-          arabic: 'فِيهِ ءَايَٰتٌۢ بَيِّنَٰتٌ',
-          translation: '…in it are clear signs.',
-          reference: { surahId: 3, ayahNo: 97 },
-          highlight: 'بَيِّنَٰتٌ',
+          arabic: 'عِندَ رَبِّهِمْ جَنَّٰتٌ تَجْرِى مِن تَحْتِهَا ٱلْأَنْهَٰرُ',
+          translation: '…with their Lord are gardens beneath which rivers flow…',
+          reference: { surahId: 3, ayahNo: 15 },
+          highlight: 'جَنَّٰتٌ',
           label: 'Marfu',
         },
         {
-          arabic: 'أَنزَلْنَآ إِلَيْكَ ءَايَٰتٍۭ بَيِّنَٰتٍ',
-          translation: '…We have sent down to you clear verses.',
-          reference: { surahId: 2, ayahNo: 99 },
-          highlight: 'بَيِّنَٰتٍ',
+          arabic: 'أَنَّ لَهُمْ جَنَّٰتٍ تَجْرِى مِن تَحْتِهَا ٱلْأَنْهَٰرُ',
+          translation: '…that they will have gardens beneath which rivers flow…',
+          reference: { surahId: 2, ayahNo: 25 },
+          highlight: 'جَنَّٰتٍ',
           label: 'Mansub',
         },
         {
-          arabic: 'تِسْعَ ءَايَٰتٍۭ بَيِّنَٰتٍ',
-          translation: '…nine clear signs.',
-          reference: { surahId: 17, ayahNo: 101 },
-          highlight: 'بَيِّنَٰتٍ',
+          arabic: 'إِنَّ ٱلْمُتَّقِينَ فِى جَنَّٰتٍ وَنَعِيمٍ',
+          translation: 'Indeed, the righteous will be in gardens and bliss.',
+          reference: { surahId: 52, ayahNo: 17 },
+          highlight: 'جَنَّٰتٍ',
           label: 'Majrur',
         },
       ],
       patterns: [
-        { highlight: 'بَيِّنَٰتٌ', patternPart: 'ٰتٌ', label: 'Marfu' },
-        { highlight: 'بَيِّنَٰتٍ', patternPart: 'ٰتٍ', label: 'Mansub' },
-        { highlight: 'بَيِّنَٰتٍ', patternPart: 'ٰتٍ', label: 'Majrur' },
+        { highlight: 'جَنَّٰتٌ', patternPart: 'ٰتٌ', label: 'Marfu' },
+        { highlight: 'جَنَّٰتٍ', patternPart: 'ٰتٍ', label: 'Mansub' },
+        { highlight: 'جَنَّٰتٍ', patternPart: 'ٰتٍ', label: 'Majrur' },
       ],
       noticeSummary:
         'Feminine sound plural: ـَاتٌ in marfu; ـَاتٍ in mansub and majrur.',
       context:
-        'بَيِّنَٰتٌ / بَيِّنَٰتٍ / بَيِّنَٰتٍ — clear signs in three states. Marfu takes ـَاتٌ; mansub and majrur share ـَاتٍ. Spot that shared ending as the cards appear.',
+        'جَنَّة, a garden. جَنَّتَانِ, two gardens. Now جَنَّٰتٌ — gardens, many of them. The ة gives way to ـَاتٌ in marfu; mansub and majrur share ـَاتٍ. Spot that shared ending as the cards appear.',
     },
   },
   {
@@ -530,15 +539,15 @@ export const RULES = [
     screenType: 'examples',
     status: 'available',
     intro: {
-      arabic: 'وَتِلْكَ الْأَيَّامُ نُدَاوِلُهَا بَيْنَ النَّاسِ',
+      arabic: 'وَعِبَادُ ٱلرَّحْمَٰنِ ٱلَّذِينَ يَمْشُونَ عَلَى ٱلْأَرْضِ هَوْنًا',
       reference: {
-        surahId: 3,
-        ayahNo: 140,
+        surahId: 25,
+        ayahNo: 63,
       },
-      translation: 'And these days We alternate among the people.',
-      highlight: 'الْأَيَّامُ',
+      translation: 'And the servants of the Most Merciful are those who walk upon the earth humbly.',
+      highlight: 'عِبَادُ',
       context:
-        'الْأَيَّامُ — the days — belong to Allah, and He rotates them between people. No one holds victory forever; no one holds hardship forever. The moment you recognize this word in the Quran, you feel the rhythm of this great divine assurance.',
+        'عِبَادُ — servants. One servant is عَبْد; you said نَعْبُدُ, we worship, in Al-Fatiha. No ـُونَ, no ـَاتٌ here: the letters ع-ب-د stay, but the shape inside the word is rebuilt. And whose servants? ٱلرَّحْمَٰنِ — from ر-ح-م, the root of رَحْمَة and رَحِيم.',
     },
   },
   {
@@ -2356,6 +2365,10 @@ export const RULES = [
 /**
  * Look up a rule entry by its key. Returns `null` if not found.
  */
+for (const rule of RULES) {
+  rule.quiz = quizConfigFor(rule.key);
+}
+
 export function getRuleByKey(key) {
   return RULES.find((rule) => rule.key === key) ?? null;
 }

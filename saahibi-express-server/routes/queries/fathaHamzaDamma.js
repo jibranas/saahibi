@@ -7,6 +7,13 @@ import { DEFAULT_SURAH_FILTER, fetchMorphologyOrdered, QURAN_SURAH_MAX, QURAN_SU
 const router = Router();
 const FATHA_HAMZA_DAMMA_BW_RE = /aA\^'?[uaiF&N\[\]]$/;
 
+/**
+ * Color lemmas whose feminine is فَعْلَاء. The corpus files بَيْضَاء under the
+ * masculine أَبْيَض but gives صَفْرَاء its own lemma (tagged without gender),
+ * so the ـَآء ending, not the gender tag, picks out the feminine forms.
+ */
+const COLOR_LEMMAS_BW = new Set(['>aboyaD', "SaforA'"]);
+
 function buildFathaHamzaDammaExamples(records) {
   const wordCases = new Map();
   const wordExamples = new Map();
@@ -16,7 +23,7 @@ function buildFathaHamzaDammaExamples(records) {
     if (
       record.PartOfSpeech === 'N' &&
       Number(record.Person) === 0 &&
-      Number(record.Gender) === 2 &&
+      COLOR_LEMMAS_BW.has(String(record.LemmaBw || '')) &&
       Number(record.SegmentNo) === 1 &&
       record.NominalCase &&
       FATHA_HAMZA_DAMMA_BW_RE.test(String(record.TextBw || ''))

@@ -3,20 +3,30 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   CHAPTERS,
   getChapterByKey,
-  getCheatCardLesson,
   getLessonsForChapter,
 } from '../data/chapters';
 import { COLORS, RADII } from '../theme';
 import CurriculumTitle from '../components/CurriculumTitle';
+import LockIcon, { DoneIcon } from '../components/LockIcon';
 
-function LessonRow({ lesson, lessonNumber, onPress }) {
+function LessonRow({ lesson, lessonNumber, onPress, locked, complete }) {
   return (
     <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={locked ? undefined : onPress}
+      disabled={locked}
+      accessibilityState={{ disabled: locked }}
+      accessibilityHint={locked ? 'Complete the previous lesson to unlock' : undefined}
+      style={({ pressed }) => [
+        styles.row,
+        locked && styles.rowLocked,
+        pressed && styles.rowPressed,
+      ]}
     >
       <View style={styles.rowBody}>
-        <Text style={styles.lessonNo}>Lesson {lessonNumber}</Text>
+        <Text style={styles.lessonNo}>
+          Lesson {lessonNumber}
+          {complete ? '  ·  Complete' : locked ? '  ·  Locked' : ''}
+        </Text>
         <CurriculumTitle
           size="compact"
           simpleTitle={lesson.simpleTitle}
@@ -24,7 +34,13 @@ function LessonRow({ lesson, lessonNumber, onPress }) {
           title={lesson.title}
         />
       </View>
-      <Text style={styles.arrow}>→</Text>
+      {locked ? (
+        <LockIcon />
+      ) : complete ? (
+        <DoneIcon />
+      ) : (
+        <Text style={styles.arrow}>→</Text>
+      )}
     </Pressable>
   );
 }
@@ -32,15 +48,14 @@ function LessonRow({ lesson, lessonNumber, onPress }) {
 export default function ChapterScreen({
   chapterKey,
   onOpenLesson,
-  onOpenCheatCard,
   header,
   hiddenRuleKeys,
+  locks,
 }) {
   const chapter = getChapterByKey(chapterKey);
   const lessons = getLessonsForChapter(chapterKey, hiddenRuleKeys);
-  const cheatCardLesson = getCheatCardLesson(chapterKey);
-  const rows = cheatCardLesson ? [...lessons, cheatCardLesson] : lessons;
   const chapterIndex = CHAPTERS.findIndex((c) => c.key === chapterKey);
+  const allOpen = lessons.every((row) => locks?.lessons?.[row.key]?.unlocked ?? true);
 
   if (!chapter) {
     return (
@@ -57,7 +72,7 @@ export default function ChapterScreen({
     <View style={styles.body}>
       {header}
       <FlatList
-        data={rows}
+        data={lessons}
         keyExtractor={(item) => item.key}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
@@ -69,15 +84,20 @@ export default function ChapterScreen({
               titleArabic={chapter.titleArabic}
               title={chapter.title}
             />
+            {allOpen ? null : (
+              <Text style={styles.lockHint}>
+                Pass each lesson's quizzes to unlock the next one.
+              </Text>
+            )}
           </View>
         }
         renderItem={({ item, index }) => (
           <LessonRow
             lesson={item}
             lessonNumber={`${chapterIndex + 1}.${index + 1}`}
-            onPress={() =>
-              item.cheatCard ? onOpenCheatCard(item) : onOpenLesson(item.key)
-            }
+            locked={!(locks?.lessons?.[item.key]?.unlocked ?? true)}
+            complete={Boolean(locks?.lessons?.[item.key]?.complete)}
+            onPress={() => onOpenLesson(item.key)}
           />
         )}
       />
@@ -111,6 +131,11 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 12,
   },
+  lockHint: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+    marginTop: 10,
+  },
   kicker: {
     color: COLORS.accent,
     fontSize: 11,
@@ -129,6 +154,10 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     paddingVertical: 14,
     paddingHorizontal: 16,
+  },
+  rowLocked: {
+    opacity: 0.55,
+    backgroundColor: COLORS.surfaceAlt,
   },
   rowPressed: {
     opacity: 0.85,

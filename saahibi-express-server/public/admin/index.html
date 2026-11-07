@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Saahibi Admin — Content curation</title>
-    <link rel="stylesheet" href="/admin/admin.css" />
+    <link rel="stylesheet" href="/admin/admin.css?v=quiz-view-1" />
   </head>
   <body>
     <header class="top">
@@ -19,6 +19,9 @@
           </button>
           <button type="button" class="tab" id="tab-feedback" data-tab="feedback">
             Feedback
+          </button>
+          <button type="button" class="tab" id="tab-quiz" data-tab="quiz">
+            Quiz
           </button>
         </nav>
       </div>
@@ -76,6 +79,31 @@
       </section>
     </main>
 
-    <script src="/admin/admin.js" type="module"></script>
+    <main class="layout" id="quiz-view" hidden>
+      <section class="pane rules-pane">
+        <div class="pane-head">
+          <h2>Coverage</h2>
+        </div>
+        <div id="quiz-rules-status" class="status"></div>
+        <div id="quiz-rules-list" class="rules-list"></div>
+      </section>
+
+      <section class="pane examples-pane">
+        <div class="pane-head">
+          <h2 id="quiz-items-title">Quiz items</h2>
+          <div class="example-actions">
+            <button type="button" id="quiz-generate" class="btn" disabled>
+              Generate missing
+            </button>
+          </div>
+        </div>
+        <div id="quiz-items-status" class="status">
+          Select a rule to load its quiz items.
+        </div>
+        <div id="quiz-items-list" class="examples-list"></div>
+      </section>
+    </main>
+
+    <script src="/admin/admin.js?v=quiz-view-1" type="module"></script>
   </body>
 </html>

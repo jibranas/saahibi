@@ -13,9 +13,17 @@ const feedbackStatusEl = document.getElementById('feedback-status');
 const feedbackListEl = document.getElementById('feedback-list');
 const pageSubEl = document.getElementById('page-sub');
 const tabButtons = [...document.querySelectorAll('.tab')];
+const quizViewEl = document.getElementById('quiz-view');
+const quizRulesStatusEl = document.getElementById('quiz-rules-status');
+const quizRulesListEl = document.getElementById('quiz-rules-list');
+const quizItemsTitleEl = document.getElementById('quiz-items-title');
+const quizItemsStatusEl = document.getElementById('quiz-items-status');
+const quizItemsListEl = document.getElementById('quiz-items-list');
+const quizGenerateBtn = document.getElementById('quiz-generate');
 
 const RULES_SUB = 'Show all by default — uncheck to hide from the app';
 const FEEDBACK_SUB = 'Notes testers sent from the app';
+const QUIZ_SUB = 'Root, structure and rule questions per card — reject anything misleading';
 
 const SCREEN_LABELS = {
   Welcome: 'Welcome',
@@ -34,6 +42,11 @@ const state = {
   examples: [],
   search: '',
   tab: 'rules',
+  quizRules: [],
+  quizPractice: 0,
+  quizOpenai: false,
+  quizSelectedKey: null,
+  quizItems: [],
 };
 
 const TOKEN_KEY = 'saahibi-admin-token';
@@ -460,16 +473,312 @@ async function loadFeedback() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Quiz tab
+// ---------------------------------------------------------------------------
+
+function renderQuizRules() {
+  quizRulesListEl.replaceChildren();
+  const wrap = document.createElement('div');
+  wrap.className = 'chapter-block';
+  const rows = [
+    ...state.quizRules,
+    { key: 'practice', title: 'Practice words (cross-pollinated)', lesson: state.quizPractice, reserve: 0, rejected: 0, practice: true },
+  ];
+  for (const rule of rows) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'rule-row';
+    if (rule.key === state.quizSelectedKey) row.classList.add('selected');
+    const body = document.createElement('span');
+    body.innerHTML = `<span class="title"></span><span class="key"></span>`;
+    body.querySelector('.title').textContent = rule.title;
+    body.querySelector('.key').textContent = rule.practice
+      ? `${rule.lesson} generated on demand`
+      : `${rule.key} · ${rule.ruleDimension ?? '—'} · ${rule.lesson} shown + ${rule.reserve} reserve` +
+        (rule.rejected ? ` · ${rule.rejected} rejected` : '');
+    const badge = document.createElement('span');
+    badge.className = `badge ${rule.lesson === 0 ? 'off' : 'on'}`;
+    badge.textContent = rule.lesson === 0 ? 'None' : rule.reserve > 0 ? 'Ready' : 'Shown';
+    row.append(body, badge);
+    row.addEventListener('click', () => selectQuizRule(rule.key));
+    wrap.appendChild(row);
+  }
+  quizRulesListEl.appendChild(wrap);
+}
+
+async function loadQuizCoverage() {
+  quizRulesStatusEl.classList.remove('error');
+  quizRulesStatusEl.textContent = 'Loading coverage…';
+  try {
+    const data = await api('/api/admin/quiz/coverage');
+    state.quizRules = data.rules || [];
+    state.quizPractice = data.practice || 0;
+    state.quizOpenai = Boolean(data.openai);
+    const covered = state.quizRules.filter((r) => r.lesson > 0).length;
+    quizRulesStatusEl.textContent =
+      `${covered}/${state.quizRules.length} lessons have questions` +
+      (state.quizOpenai ? '' : ' · OPENAI_API_KEY not set');
+    renderQuizRules();
+  } catch (err) {
+    quizRulesStatusEl.textContent = err.message;
+    quizRulesStatusEl.classList.add('error');
+  }
+}
+
+/**
+ * One question as the learner sees it: the prompt, then the options with
+ * the correct one marked. `wrong` is a list of { text, tag }.
+ */
+function questionBlock(number, title, { correct, wrong }) {
+  const el = document.createElement('div');
+  el.className = 'quiz-question';
+  const head = document.createElement('div');
+  head.className = 'quiz-question-head';
+  const num = document.createElement('span');
+  num.className = 'quiz-question-num';
+  num.textContent = `Q${number}`;
+  const label = document.createElement('span');
+  label.textContent = title;
+  head.append(num, label);
+  el.appendChild(head);
+
+  const list = document.createElement('div');
+  list.className = 'quiz-options';
+  const right = document.createElement('span');
+  right.className = 'quiz-option correct';
+  right.textContent = `✓ ${correct ?? '—'}`;
+  list.appendChild(right);
+  for (const { text, tag } of wrong) {
+    const chip = document.createElement('span');
+    chip.className = 'quiz-option wrong';
+    chip.textContent = text;
+    if (tag) {
+      const t = document.createElement('span');
+      t.className = 'quiz-option-tag';
+      t.textContent = tag;
+      chip.appendChild(t);
+    }
+    list.appendChild(chip);
+  }
+  el.appendChild(list);
+  return el;
+}
+
+function notAskedBlock(number, title) {
+  const el = document.createElement('div');
+  el.className = 'quiz-question off';
+  const head = document.createElement('div');
+  head.className = 'quiz-question-head';
+  const num = document.createElement('span');
+  num.className = 'quiz-question-num';
+  num.textContent = `Q${number}`;
+  const label = document.createElement('span');
+  label.textContent = `${title}: Not asked in this lesson`;
+  head.append(num, label);
+  el.appendChild(head);
+  return el;
+}
+
+/** Whether the selected lesson asks its rule question at all. */
+function lessonAsksRule() {
+  if (state.quizSelectedKey === 'practice') return true;
+  const rule = state.quizRules.find((r) => r.key === state.quizSelectedKey);
+  return Boolean(rule?.ruleDimension);
+}
+
+function updateQuizItemsStatus() {
+  const total = state.quizItems.length;
+  const rejected = state.quizItems.filter((i) => i.status === 'rejected').length;
+  const approved = state.quizItems.filter((i) => i.status === 'approved').length;
+  const reserve = state.quizItems.filter((i) => i.pool === 'reserve').length;
+  quizItemsStatusEl.classList.remove('error');
+  quizItemsStatusEl.textContent =
+    `${total} items (${reserve} reserve) · ${approved} approved · ${rejected} rejected`;
+  quizGenerateBtn.disabled =
+    !state.quizSelectedKey || state.quizSelectedKey === 'practice' || !state.quizOpenai;
+}
+
+async function setQuizItemStatus(item, status, select) {
+  select.disabled = true;
+  try {
+    const data = await api(`/api/admin/quiz/items/${encodeURIComponent(item._id)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    });
+    Object.assign(item, data.item);
+    renderQuizItems();
+    updateQuizItemsStatus();
+  } catch (err) {
+    quizItemsStatusEl.textContent = err.message;
+    quizItemsStatusEl.classList.add('error');
+  } finally {
+    select.disabled = false;
+  }
+}
+
+async function regenerateQuizItem(item, button) {
+  button.disabled = true;
+  button.textContent = 'Regenerating…';
+  try {
+    const data = await api(
+      `/api/admin/quiz/items/${encodeURIComponent(item._id)}/regenerate`,
+      { method: 'POST' }
+    );
+    Object.assign(item, data.item);
+    renderQuizItems();
+    updateQuizItemsStatus();
+  } catch (err) {
+    quizItemsStatusEl.textContent = err.message;
+    quizItemsStatusEl.classList.add('error');
+    button.disabled = false;
+    button.textContent = 'Regenerate';
+  }
+}
+
+function renderQuizItems() {
+  quizItemsListEl.replaceChildren();
+  const asksRule = lessonAsksRule();
+  for (const item of state.quizItems) {
+    const q = item.questions || {};
+    const el = document.createElement('div');
+    el.className = `example-card quiz-card${item.status === 'rejected' ? ' hidden-example' : ''}`;
+
+    const main = document.createElement('div');
+    main.className = 'quiz-card-main';
+    const arabic = document.createElement('div');
+    arabic.className = 'arabic';
+    arabic.textContent = item.arabic;
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent =
+      `Ayah ${item.surahId}:${item.ayahNo} · root ${item.root ?? '—'}` +
+      (item.rootGloss ? ` = ${item.rootGloss}` : '') +
+      ` · ${item.pool}` +
+      (item.features?.length ? ` · ${item.features.join(', ')}` : '');
+    main.append(arabic, meta);
+
+    if (q.rootMeaning) {
+      const roots = q.rootMeaning.distractorRoots || [];
+      main.appendChild(
+        questionBlock(1, 'What does this mean? (root check)', {
+          correct: q.rootMeaning.correct,
+          wrong: (q.rootMeaning.distractors || []).map((text, i) => ({
+            text,
+            tag: roots[i] ? `from ${roots[i]}` : null,
+          })),
+        })
+      );
+    }
+    if (q.structureMeaning) {
+      main.appendChild(
+        questionBlock(2, 'What does this mean? (form check)', {
+          correct: q.structureMeaning.correct,
+          wrong: (q.structureMeaning.distractors || []).map((text) => ({ text })),
+        })
+      );
+    }
+    if (q.rule && asksRule) {
+      main.appendChild(
+        questionBlock(3, q.rule.prompt, {
+          correct: q.rule.correct,
+          wrong: (q.rule.options || [])
+            .filter((o) => o !== q.rule.correct)
+            .map((text) => ({ text })),
+        })
+      );
+    } else {
+      main.appendChild(notAskedBlock(3, 'Rule question'));
+    }
+
+    const note = document.createElement('p');
+    note.className = 'quiz-card-note';
+    note.textContent = 'Each quick check asks one of these, with the options shuffled.';
+    main.appendChild(note);
+
+    const side = document.createElement('div');
+    side.className = 'quiz-card-side';
+    const select = document.createElement('select');
+    for (const status of ['generated', 'approved', 'rejected']) {
+      const opt = document.createElement('option');
+      opt.value = status;
+      opt.textContent = status;
+      opt.selected = item.status === status;
+      select.appendChild(opt);
+    }
+    select.addEventListener('change', () => setQuizItemStatus(item, select.value, select));
+    const regen = document.createElement('button');
+    regen.type = 'button';
+    regen.className = 'btn';
+    regen.textContent = 'Regenerate';
+    regen.disabled = !state.quizOpenai || item.source === 'practice';
+    regen.addEventListener('click', () => regenerateQuizItem(item, regen));
+    const model = document.createElement('span');
+    model.className = 'quiz-card-model';
+    model.textContent = item.model ?? '';
+    side.append(select, regen, model);
+
+    el.append(main, side);
+    quizItemsListEl.appendChild(el);
+  }
+}
+
+async function selectQuizRule(ruleKey) {
+  state.quizSelectedKey = ruleKey;
+  renderQuizRules();
+  const rule = state.quizRules.find((r) => r.key === ruleKey);
+  quizItemsTitleEl.textContent = rule ? rule.title : 'Quiz items';
+  quizItemsStatusEl.classList.remove('error');
+  quizItemsStatusEl.textContent = 'Loading items…';
+  quizItemsListEl.replaceChildren();
+  quizGenerateBtn.disabled = true;
+  try {
+    const data = await api(`/api/admin/quiz/${encodeURIComponent(ruleKey)}/items`);
+    state.quizItems = data.items || [];
+    updateQuizItemsStatus();
+    renderQuizItems();
+  } catch (err) {
+    state.quizItems = [];
+    quizItemsStatusEl.textContent = err.message;
+    quizItemsStatusEl.classList.add('error');
+  }
+}
+
+async function generateMissingQuizItems() {
+  const ruleKey = state.quizSelectedKey;
+  if (!ruleKey) return;
+  quizGenerateBtn.disabled = true;
+  quizItemsStatusEl.classList.remove('error');
+  quizItemsStatusEl.textContent = 'Generating… this can take a minute.';
+  try {
+    const result = await api(`/api/admin/quiz/${encodeURIComponent(ruleKey)}/generate`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    quizItemsStatusEl.textContent =
+      `Generated ${result.generated}, skipped ${result.skipped}.`;
+    await Promise.all([selectQuizRule(ruleKey), loadQuizCoverage()]);
+  } catch (err) {
+    quizItemsStatusEl.textContent = err.message;
+    quizItemsStatusEl.classList.add('error');
+    quizGenerateBtn.disabled = false;
+  }
+}
+
+quizGenerateBtn.addEventListener('click', generateMissingQuizItems);
+
 function showTab(tab) {
   state.tab = tab;
-  const feedback = tab === 'feedback';
-  rulesViewEl.hidden = feedback;
-  feedbackViewEl.hidden = !feedback;
-  pageSubEl.textContent = feedback ? FEEDBACK_SUB : RULES_SUB;
+  rulesViewEl.hidden = tab !== 'rules';
+  feedbackViewEl.hidden = tab !== 'feedback';
+  quizViewEl.hidden = tab !== 'quiz';
+  pageSubEl.textContent =
+    tab === 'feedback' ? FEEDBACK_SUB : tab === 'quiz' ? QUIZ_SUB : RULES_SUB;
   for (const button of tabButtons) {
     button.classList.toggle('active', button.dataset.tab === tab);
   }
-  if (feedback) loadFeedback();
+  if (tab === 'feedback') loadFeedback();
+  if (tab === 'quiz') loadQuizCoverage();
 }
 
 for (const button of tabButtons) {
@@ -478,6 +787,7 @@ for (const button of tabButtons) {
 
 document.getElementById('refresh-rules').addEventListener('click', () => {
   if (state.tab === 'feedback') loadFeedback();
+  else if (state.tab === 'quiz') loadQuizCoverage();
   else loadRules();
 });
 ruleSearchEl.addEventListener('input', () => {

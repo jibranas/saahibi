@@ -9,6 +9,7 @@ import {
 
 import { COLORS, RADII } from '../theme';
 import CheatSheetsButton from './CheatSheetsButton';
+import VocabButton from './VocabButton';
 
 // Small gap so the last card doesn't clip against the sticky footer border.
 const PAGE_BOTTOM_GAP = 4;
@@ -21,13 +22,24 @@ const PAGE_BOTTOM_GAP = 4;
  *
  * Props:
  *  - data / keyExtractor / renderItem / style / contentContainerStyle
+ *    renderItem receives `isActive` for the page filling the viewport
  *  - continueLabel — label for the "next" button (default: 'Next example →')
  *  - doneLabel      — shown when all examples are revealed
  *  - onAdvance      — called every time a new item is revealed
  *  - onNextLesson   — when provided renders a secondary "Next lesson" button
  *  - nextLessonLabel
- *  - onCheatSheets  — when provided renders a "Cheat cards" button beside the primary one
+ *  - onCheatSheets  — when provided renders a "Sheets" button beside the primary one
+ *  - onVocab        — when provided renders a "Vocab" button that new words fly into
  *  - note           — small text rendered below the buttons (e.g. "5 shown · 42 matches")
+ *  - initialIndex / initialRevealed — position to reopen at (read once, at mount)
+ *  - onProgress     — `({ index, revealed, total })` whenever the position changes
+ *  - continueDisabled / disabledLabel — hold the learner on the current page
+ *                     (e.g. an unanswered quiz)
+ *  - countLabel     — replaces the "revealed / total" count on the button
+ *
+ * `data` may grow while the list is open (the inline quiz inserts pages into
+ * the unrevealed part); the reveal position is only reset when the first
+ * item changes, i.e. a different list is shown.
  */
 export default function RevealList({
   data,
@@ -41,17 +53,71 @@ export default function RevealList({
   onNextLesson,
   nextLessonLabel = 'Next lesson →',
   onCheatSheets,
+  onVocab,
   note,
+  initialIndex = 0,
+  initialRevealed = 1,
+  onProgress,
+  continueDisabled = false,
+  disabledLabel = 'Answer to continue',
+  countLabel,
 }) {
-  const [visibleCount, setVisibleCount] = useState(data.length > 0 ? 1 : 0);
+  // Only the position at mount is restored; later prop changes are just the
+  // parent echoing our own progress back.
+  const initialRef = useRef({ index: initialIndex, revealed: initialRevealed });
+  const seed = useCallback((items) => {
+    const n = items.length;
+    if (n === 0) return { count: 0, index: 0 };
+    const index = Math.min(Math.max(initialRef.current.index || 0, 0), n - 1);
+    const count = Math.min(
+      Math.max(initialRef.current.revealed || 1, index + 1, 1),
+      n
+    );
+    return { count, index };
+  }, []);
+
+  const [visibleCount, setVisibleCount] = useState(() => seed(data).count);
+  const [focusedIndex, setFocusedIndex] = useState(() => seed(data).index);
   const [listHeight, setListHeight] = useState(0);
   const listRef = useRef(null);
   const shouldScrollRef = useRef(false);
+  // While restoring, ignore viewability reports for cards other than the
+  // restored one so card 0 never briefly becomes active (and plays audio).
+  const restoreTargetRef = useRef(seed(data).index > 0 ? seed(data).index : null);
+  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 60 }).current;
+  const onViewableItemsChanged = useRef(({ viewableItems }) => {
+    const visibleItem = viewableItems.find(
+      (entry) => entry.isViewable && entry.index != null
+    );
+    if (!visibleItem) return;
+    const target = restoreTargetRef.current;
+    if (target != null) {
+      if (visibleItem.index !== target) return;
+      restoreTargetRef.current = null;
+    }
+    setFocusedIndex(visibleItem.index);
+  }).current;
 
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const firstKey = data.length > 0 ? keyExtractor(data[0], 0) : null;
   useEffect(() => {
-    setVisibleCount(data.length > 0 ? 1 : 0);
+    const { count, index } = seed(dataRef.current);
+    setVisibleCount(count);
+    setFocusedIndex(index);
     shouldScrollRef.current = false;
-  }, [data]);
+  }, [firstKey, seed]);
+
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
+  useEffect(() => {
+    if (data.length === 0) return;
+    onProgressRef.current?.({
+      index: focusedIndex,
+      revealed: visibleCount,
+      total: data.length,
+    });
+  }, [focusedIndex, visibleCount, data.length]);
 
   const visible = data.slice(0, visibleCount);
   const hasMore = visibleCount < data.length;
@@ -62,11 +128,12 @@ export default function RevealList({
   }, []);
 
   const onContinue = useCallback(() => {
-    if (visibleCount >= total) return;
+    if (visibleCount >= total || continueDisabled) return;
     shouldScrollRef.current = true;
+    setFocusedIndex(visibleCount);
     setVisibleCount((c) => Math.min(c + 1, total));
     onAdvance?.();
-  }, [visibleCount, total, onAdvance]);
+  }, [visibleCount, total, onAdvance, continueDisabled]);
 
   const onContentSizeChange = useCallback(() => {
     if (shouldScrollRef.current) {
@@ -102,56 +169,86 @@ export default function RevealList({
           },
         ]}
       >
-        {renderItem(info)}
+        {renderItem({ ...info, isActive: info.index === focusedIndex })}
       </View>
     ),
-    [renderItem, listHeight]
+    [renderItem, listHeight, focusedIndex]
   );
+
+  const pageLength = listHeight > 0 ? listHeight - PAGE_BOTTOM_GAP : 0;
+  const getItemLayout = useCallback(
+    (_, index) => ({ length: pageLength, offset: pageLength * index, index }),
+    [pageLength]
+  );
+  // A restored list waits for its height so it can open on the saved card
+  // instead of rendering card 1 and jumping.
+  const [restoreIndex] = useState(() => restoreTargetRef.current);
+  const waitingForLayout = restoreIndex != null && pageLength === 0;
+
+  useEffect(() => {
+    if (restoreIndex == null) return undefined;
+    const timer = setTimeout(() => {
+      restoreTargetRef.current = null;
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [restoreIndex]);
 
   return (
     <View style={[styles.wrap, style]}>
       <View style={styles.listWrap} onLayout={onListLayout}>
-        <FlatList
-          ref={listRef}
-          data={visible}
-          keyExtractor={keyExtractor}
-          renderItem={renderPage}
-          contentContainerStyle={contentContainerStyle}
-          onContentSizeChange={onContentSizeChange}
-          onScrollToIndexFailed={onScrollToIndexFailed}
-          showsVerticalScrollIndicator
-          nestedScrollEnabled
-        />
+        {waitingForLayout ? null : (
+          <FlatList
+            ref={listRef}
+            data={visible}
+            keyExtractor={keyExtractor}
+            renderItem={renderPage}
+            contentContainerStyle={contentContainerStyle}
+            onContentSizeChange={onContentSizeChange}
+            onScrollToIndexFailed={onScrollToIndexFailed}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={viewabilityConfig}
+            getItemLayout={pageLength > 0 ? getItemLayout : undefined}
+            initialScrollIndex={restoreIndex ?? undefined}
+            showsVerticalScrollIndicator
+            nestedScrollEnabled
+          />
+        )}
       </View>
 
       <View style={styles.stickyFooter}>
         <View style={styles.footerRow}>
           <View style={styles.footerMain}>
-            {hasMore ? (
+            {hasMore || continueDisabled ? (
               <Pressable
                 onPress={onContinue}
+                disabled={continueDisabled}
+                accessibilityState={{ disabled: continueDisabled }}
                 style={({ pressed }) => [
                   styles.button,
+                  continueDisabled && styles.buttonDisabled,
                   pressed && styles.buttonPressed,
                 ]}
               >
                 <Text style={styles.buttonLabel} numberOfLines={1}>
-                  {continueLabel}
+                  {continueDisabled ? disabledLabel : continueLabel}
                 </Text>
                 <Text style={styles.buttonCount}>
-                  {visibleCount} / {total}
+                  {countLabel ?? `${visibleCount} / ${total}`}
                 </Text>
               </Pressable>
             ) : total > 0 ? (
               <View style={styles.doneBox}>
                 <Text style={styles.doneLabel}>{doneLabel}</Text>
-                <Text style={styles.doneCount}>{total} total</Text>
+                <Text style={styles.doneCount}>{countLabel ?? `${total} total`}</Text>
               </View>
             ) : null}
           </View>
-          {onCheatSheets ? (
+          {onVocab || onCheatSheets ? (
             <View style={styles.footerSide}>
-              <CheatSheetsButton onPress={onCheatSheets} />
+              {onVocab ? <VocabButton onPress={onVocab} /> : null}
+              {onCheatSheets ? (
+                <CheatSheetsButton onPress={onCheatSheets} compact />
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -204,9 +301,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   footerSide: {
-    flexBasis: '38%',
+    flexBasis: '36%',
     flexShrink: 0,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 8,
   },
   button: {
     backgroundColor: COLORS.surfaceDeep,
@@ -222,6 +321,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 3,
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   buttonPressed: {
     opacity: 0.85,

@@ -10,7 +10,9 @@ import 'dotenv/config';
 import app from './app.js';
 import { connectDb, isDbConnected } from './db.js';
 import { ensureMorphologyStore } from './lib/morphologyStore.js';
+import { ensurePhraseIndex } from './lib/phraseForms.js';
 import { ensureCorpus } from './lib/quranCorpus.js';
+import { ensureRootIndex } from './lib/rootIndex.js';
 import { RULES } from './lib/ruleCatalog.js';
 import { ensureTranslationStore } from './lib/translations.js';
 
@@ -20,7 +22,8 @@ async function warmCaches() {
   const startedAt = Date.now();
   await Promise.all([ensureMorphologyStore(), ensureTranslationStore()]);
   // The phrase index folds the segment store into words, so it goes second.
-  await ensureCorpus();
+  await Promise.all([ensureCorpus(), ensureRootIndex()]);
+  await ensurePhraseIndex();
   console.log(`[warmup] caches ready in ${Date.now() - startedAt}ms`);
 }
 

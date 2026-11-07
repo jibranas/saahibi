@@ -46,6 +46,12 @@ export function screenAnalytics(screen) {
   if (screen === 'cheatsheets') {
     return { name: 'CheatSheets', properties: undefined };
   }
+  if (screen === 'vocab') {
+    return { name: 'Vocab', properties: undefined };
+  }
+  if (screen === 'practice') {
+    return { name: 'Practice', properties: undefined };
+  }
   if (screen.startsWith('chapter:')) {
     return {
       name: 'Chapter',

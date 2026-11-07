@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import ExampleCard from '../components/ExampleCard';
-import RevealList from '../components/RevealList';
+import LessonStream from '../components/LessonStream';
 import PatternCard from '../components/PatternCard';
 import { getLessonIntro } from '../data/rules';
 import { COLORS } from '../theme';
@@ -13,12 +13,17 @@ import {
   prefetchRuleExamples,
 } from '../utils/ruleExamples';
 
-function exampleKey(item, index) {
-  if (item.noQuranExample) {
-    return `no-quran-${item.lemma ?? 'x'}-${item.case ?? 'c'}-${index}`;
-  }
-  const wordNo = item.words?.[0]?.wordNo ?? 'w';
-  return `${item.surahId}-${item.ayahNo}-${wordNo}-${index}`;
+/** Cards without a server phraseRef (forged examples) still need a stable identity. */
+function withPhraseRef(example, index, prefix) {
+  if (example.phraseRef) return example;
+  const wordNo = example.words?.[0]?.wordNo ?? 'w';
+  return {
+    ...example,
+    syntheticRef: true,
+    phraseRef: example.noQuranExample
+      ? `${prefix}forged:${example.lemma ?? 'x'}-${example.case ?? 'c'}-${index}`
+      : `${prefix}${example.surahId}-${example.ayahNo}-${wordNo}-${index}`,
+  };
 }
 
 function sameRef(example, word, candidate) {
@@ -69,15 +74,20 @@ function withNormalizedTranslations(example, pattern) {
   };
 }
 
+function normalizeExamples(examples, patterns, prefix) {
+  const list = Array.isArray(examples) ? examples : [];
+  const aligned = Array.isArray(patterns) ? patterns : [];
+  return list.map((example, index) =>
+    withPhraseRef(withNormalizedTranslations(example, aligned[index]), index, prefix)
+  );
+}
+
 function loadedState(data) {
-  const rawExamples = Array.isArray(data.examples) ? data.examples : [];
-  const patterns = Array.isArray(data.patterns) ? data.patterns : [];
   return {
     loading: false,
     error: null,
-    examples: rawExamples.map((example, index) =>
-      withNormalizedTranslations(example, patterns[index])
-    ),
+    examples: normalizeExamples(data.examples, data.patterns, ''),
+    reserve: normalizeExamples(data.reserve, data.reservePatterns, 'reserve:'),
     meta: {
       total: data.totalMatches ?? data.totalPatterns ?? null,
       scanned: data.scannedSegments ?? null,
@@ -85,7 +95,7 @@ function loadedState(data) {
   };
 }
 
-const LOADING_STATE = { loading: true, error: null, examples: [], meta: null };
+const LOADING_STATE = { loading: true, error: null, examples: [], reserve: [], meta: null };
 
 /**
  * Generic screen for any backend route returning `{ examples: [{ surahId,
@@ -100,6 +110,7 @@ export default function RuleExamplesScreen({
   onNextLesson,
   nextEndpoint,
   onCheatSheets,
+  onVocab,
 }) {
   // A lesson prefetched from its intro screen is already here, so it renders
   // on the first frame with no loading state at all.
@@ -107,7 +118,7 @@ export default function RuleExamplesScreen({
     const cached = peekRuleExamples(rule.endpoint);
     return cached ? loadedState(cached) : LOADING_STATE;
   });
-  const { examples, error, loading, meta } = state;
+  const { examples, reserve, error, loading, meta } = state;
   const [ruleExpanded, setRuleExpanded] = useState(false);
 
   useEffect(() => {
@@ -124,6 +135,7 @@ export default function RuleExamplesScreen({
           loading: false,
           error: e.message ?? 'Request failed',
           examples: [],
+          reserve: [],
           meta: null,
         });
       });
@@ -137,8 +149,8 @@ export default function RuleExamplesScreen({
     if (nextEndpoint) prefetchRuleExamples(nextEndpoint);
   }, [nextEndpoint]);
 
-  const renderItem = useCallback(
-    ({ item }) => {
+  const renderCard = useCallback(
+    (item, isActive) => {
       const words = item.words ?? [];
       const forged = Boolean(item.noQuranExample);
       const forgedGrammar = forged
@@ -162,11 +174,12 @@ export default function RuleExamplesScreen({
           }))}
           translations={item.translations}
           occurrenceCount={item.occurrenceCount}
-          phraseRef={item.phraseRef}
+          phraseRef={item.syntheticRef ? undefined : item.phraseRef}
           ruleKey={rule.key}
           noQuranExample={forged}
           autoPlay={!forged}
           disableAudio={rule.key === 'single-word-harf'}
+          active={isActive}
         />
       );
     },
@@ -208,15 +221,17 @@ export default function RuleExamplesScreen({
     );
   } else {
     content = (
-      <RevealList
+      <LessonStream
+        rule={rule}
+        cards={examples}
+        reserveCards={reserve}
+        renderCard={renderCard}
         style={styles.list}
-        data={examples}
-        keyExtractor={exampleKey}
-        renderItem={renderItem}
         contentContainerStyle={styles.listContent}
         onAdvance={onAdvance}
         onNextLesson={onNextLesson}
         onCheatSheets={onCheatSheets}
+        onVocab={onVocab}
         note={note}
       />
     );

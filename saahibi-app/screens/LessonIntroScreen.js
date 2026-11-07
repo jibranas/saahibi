@@ -101,9 +101,9 @@ function AyahCard({
 }
 
 /**
- * Opens a lesson: a curated ayah with the lesson's pattern highlighted, its
- * translation, the pattern card, then an "Examples" button that leads to the
- * examples screen.
+ * Opens a lesson: the rule (pattern card), then a curated ayah with the
+ * lesson's pattern highlighted and its translation, then an "Examples"
+ * button that leads to the examples screen.
  *
  * Supports a single ayah (`arabic` / `reference` / …) or multiple via
  * `intro.ayahs[]` (e.g. three i'rab states of the same word).
@@ -162,6 +162,11 @@ export default function LessonIntroScreen({
 
         {intro ? (
           <>
+            <PatternCard
+              intro={intro}
+              body={rule.rule}
+              defaultExpanded
+            />
             {ayahEntries.map((ayah, index) => (
               <AyahCard
                 key={`${ayah.reference?.surahId ?? 'x'}-${ayah.reference?.ayahNo ?? index}-${ayah.highlight ?? index}`}
@@ -174,13 +179,6 @@ export default function LessonIntroScreen({
                 compact={multiAyah}
               />
             ))}
-            <View style={styles.ruleCardWrap}>
-              <PatternCard
-                intro={intro}
-                body={rule.rule}
-                defaultExpanded
-              />
-            </View>
           </>
         ) : (
           <PatternCard
@@ -293,9 +291,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textAlign: 'center',
     marginTop: 8,
-  },
-  ruleCardWrap: {
-    marginTop: 4,
   },
   footer: {
     flexDirection: 'row',

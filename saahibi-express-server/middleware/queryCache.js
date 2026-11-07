@@ -14,6 +14,12 @@ import { getCachedQuery, setCachedQuery } from '../lib/queryCache.js';
 
 const CACHE_CONTROL = 'private, max-age=300, stale-while-revalidate=86400';
 
+function cacheKeyFor(originalUrl) {
+  const url = new URL(originalUrl, 'http://local');
+  url.searchParams.delete('_');
+  return url.pathname + url.search;
+}
+
 function send(res, body) {
   res.set('Cache-Control', CACHE_CONTROL);
   res.type('application/json').send(body);
@@ -23,7 +29,9 @@ export function queryCache(req, res, next) {
   if (req.method !== 'GET') return next();
 
   // `originalUrl` carries surah/limit/includeHidden, so variants never collide.
-  const key = req.originalUrl;
+  // React Native's `cache: 'no-store'` adds a unique `_` param; drop it so
+  // every app request doesn't miss.
+  const key = cacheKeyFor(req.originalUrl);
 
   const hit = getCachedQuery(key);
   if (hit != null) {

@@ -17,6 +17,11 @@ import {
 } from '../lib/ruleCatalog.js';
 import { listFeedbackNotes } from '../lib/posthogFeedback.js';
 import { ensureCorpus, getWordText } from '../lib/quranCorpus.js';
+import {
+  ensureQuizItemsForRule,
+  regenerateQuizItem,
+} from '../lib/quizGenerator.js';
+import { GENERATOR_VERSION, QuizItem } from '../models/QuizItem.js';
 import { isDbConnected } from '../db.js';
 
 const router = Router();
@@ -324,6 +329,143 @@ router.put('/rules/:ruleKey/examples', async (req, res, next) => {
     res.status(400).json({
       error: 'Provide phraseRef (string) or phraseRefs (array) and hidden (boolean)',
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Quiz items
+// ---------------------------------------------------------------------------
+
+function requireDb(res) {
+  if (isDbConnected()) return true;
+  res.status(503).json({ error: 'Database not connected' });
+  return false;
+}
+
+const QUIZ_STATUSES = new Set(['generated', 'approved', 'rejected']);
+
+/** Usable item counts per rule (shown cards and reserve), in curriculum order. */
+router.get('/quiz/coverage', async (_req, res, next) => {
+  try {
+    if (!requireDb(res)) return;
+    const rows = await QuizItem.aggregate([
+      { $match: { source: 'lesson', generatorVersion: GENERATOR_VERSION } },
+      {
+        $group: {
+          _id: { ruleKey: '$ruleKey', pool: '$pool', rejected: { $eq: ['$status', 'rejected'] } },
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+    const counts = {};
+    for (const { _id, count } of rows) {
+      const entry = (counts[_id.ruleKey] ??= { lesson: 0, reserve: 0, rejected: 0 });
+      if (_id.rejected) entry.rejected += count;
+      else if (_id.pool === 'reserve') entry.reserve += count;
+      else entry.lesson += count;
+    }
+    const practice = await QuizItem.countDocuments({
+      source: 'practice',
+      generatorVersion: GENERATOR_VERSION,
+    });
+    const rules = CHAPTERS.flatMap((chapter) =>
+      chapter.lessonKeys
+        .map((key) => getRuleByKey(key))
+        .filter((rule) => rule && rule.status === 'available')
+        .map((rule) => ({
+          key: rule.key,
+          title: rule.title,
+          chapterKey: chapter.key,
+          ruleDimension: rule.quiz?.ruleDimension ?? null,
+          ...(counts[rule.key] ?? { lesson: 0, reserve: 0, rejected: 0 }),
+        }))
+    );
+    res.json({ rules, practice, openai: Boolean(process.env.OPENAI_API_KEY) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/quiz/:ruleKey/items', async (req, res, next) => {
+  try {
+    if (!requireDb(res)) return;
+    const { ruleKey } = req.params;
+    const rule = ruleKey === 'practice' ? { title: 'Practice words' } : getRuleByKey(ruleKey);
+    if (!rule) {
+      res.status(404).json({ error: `Unknown rule: ${ruleKey}` });
+      return;
+    }
+    const items = await QuizItem.find({ ruleKey, generatorVersion: GENERATOR_VERSION })
+      .sort({ pool: 1, surahId: 1, ayahNo: 1 })
+      .lean();
+    res.json({ ruleKey, title: rule.title, count: items.length, items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Generate questions for cards (shown and reserve) that don't have them yet. */
+router.post('/quiz/:ruleKey/generate', async (req, res, next) => {
+  try {
+    if (!requireDb(res)) return;
+    const { ruleKey } = req.params;
+    if (!getRuleByKey(ruleKey)) {
+      res.status(404).json({ error: `Unknown rule: ${ruleKey}` });
+      return;
+    }
+    if (!process.env.OPENAI_API_KEY) {
+      res.status(503).json({ error: 'OPENAI_API_KEY is not set' });
+      return;
+    }
+    const max = Number(req.body?.max);
+    const result = await ensureQuizItemsForRule(ruleKey, {
+      maxGenerate: Number.isFinite(max) && max > 0 ? max : Infinity,
+    });
+    const { items, ...summary } = result;
+    res.json({ ...summary, count: items.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/quiz/items/:id', async (req, res, next) => {
+  try {
+    if (!requireDb(res)) return;
+    const status = String(req.body?.status ?? '');
+    if (!QUIZ_STATUSES.has(status)) {
+      res.status(400).json({ error: 'status must be generated, approved or rejected' });
+      return;
+    }
+    const item = await QuizItem.findByIdAndUpdate(
+      req.params.id,
+      { $set: { status } },
+      { new: true }
+    ).lean();
+    if (!item) {
+      res.status(404).json({ error: 'Item not found' });
+      return;
+    }
+    res.json({ item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/quiz/items/:id/regenerate', async (req, res, next) => {
+  try {
+    if (!requireDb(res)) return;
+    if (!process.env.OPENAI_API_KEY) {
+      res.status(503).json({ error: 'OPENAI_API_KEY is not set' });
+      return;
+    }
+    const item = await regenerateQuizItem(req.params.id);
+    if (!item) {
+      res.status(422).json({ error: 'Could not regenerate this item' });
+      return;
+    }
+    res.json({ item });
   } catch (err) {
     next(err);
   }

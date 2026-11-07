@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import ExampleCard from '../components/ExampleCard';
-import RevealList from '../components/RevealList';
+import LessonStream from '../components/LessonStream';
 import PatternCard from '../components/PatternCard';
 import { getLessonIntro } from '../data/rules';
 import { COLORS } from '../theme';
@@ -17,6 +17,7 @@ function toGrammar(word, partOfSpeech) {
   return {
     partOfSpeech,
     root: word.root ?? null,
+    lemma: word.lemma ?? null,
     gender: word.gender ?? null,
     number: word.number ?? null,
     nominalCase: word.nominalCase ?? null,
@@ -24,11 +25,26 @@ function toGrammar(word, partOfSpeech) {
   };
 }
 
+function withPhraseRef(pattern, index, prefix) {
+  if (pattern.phraseRef) return pattern;
+  const { mawsuf, sifah } = pattern;
+  return {
+    ...pattern,
+    syntheticRef: true,
+    phraseRef: `${prefix}${mawsuf.surahId}-${mawsuf.ayahNo}-${mawsuf.wordNo}-${sifah.wordNo}-${index}`,
+  };
+}
+
+function normalizePatterns(list, prefix) {
+  return (Array.isArray(list) ? list : []).map((p, i) => withPhraseRef(p, i, prefix));
+}
+
 function loadedState(data) {
   return {
     loading: false,
     error: null,
-    patterns: Array.isArray(data.patterns) ? data.patterns : [],
+    patterns: normalizePatterns(data.patterns, ''),
+    reserve: normalizePatterns(data.reservePatterns, 'reserve:'),
     meta: {
       total: data.totalPatterns ?? null,
       scanned: data.scannedSegments ?? null,
@@ -36,7 +52,7 @@ function loadedState(data) {
   };
 }
 
-const LOADING_STATE = { loading: true, error: null, patterns: [], meta: null };
+const LOADING_STATE = { loading: true, error: null, patterns: [], reserve: [], meta: null };
 
 /**
  * Screen for routes returning `{ patterns: [{ mawsuf, sifah }, ...] }` —
@@ -48,12 +64,13 @@ export default function MawsufSifahScreen({
   onNextLesson,
   nextEndpoint,
   onCheatSheets,
+  onVocab,
 }) {
   const [state, setState] = useState(() => {
     const cached = peekRuleExamples(rule.endpoint);
     return cached ? loadedState(cached) : LOADING_STATE;
   });
-  const { patterns, error, loading, meta } = state;
+  const { patterns, reserve, error, loading, meta } = state;
   const [ruleExpanded, setRuleExpanded] = useState(false);
 
   useEffect(() => {
@@ -70,6 +87,7 @@ export default function MawsufSifahScreen({
           loading: false,
           error: e.message ?? 'Request failed',
           patterns: [],
+          reserve: [],
           meta: null,
         });
       });
@@ -84,7 +102,7 @@ export default function MawsufSifahScreen({
   }, [nextEndpoint]);
 
   const renderPattern = useCallback(
-    ({ item }) => {
+    (item, isActive) => {
       const { mawsuf, sifah } = item;
       return (
         <ExampleCard
@@ -106,19 +124,14 @@ export default function MawsufSifahScreen({
           ]}
           translations={[mawsuf.translations, sifah.translations]}
           occurrenceCount={item.occurrenceCount}
-          phraseRef={item.phraseRef}
+          phraseRef={item.syntheticRef ? undefined : item.phraseRef}
           ruleKey={rule.key}
           autoPlay
+          active={isActive}
         />
       );
     },
     [rule.key]
-  );
-
-  const keyExtractor = useCallback(
-    (item, index) =>
-      `${item.mawsuf.surahId}-${item.mawsuf.ayahNo}-${item.mawsuf.wordNo}-${item.sifah.wordNo}-${index}`,
-    []
   );
 
   const onAdvance = useCallback(() => {
@@ -156,15 +169,17 @@ export default function MawsufSifahScreen({
     );
   } else {
     content = (
-      <RevealList
+      <LessonStream
+        rule={rule}
+        cards={patterns}
+        reserveCards={reserve}
+        renderCard={renderPattern}
         style={styles.list}
-        data={patterns}
-        keyExtractor={keyExtractor}
-        renderItem={renderPattern}
         contentContainerStyle={styles.listContent}
         onAdvance={onAdvance}
         onNextLesson={onNextLesson}
         onCheatSheets={onCheatSheets}
+        onVocab={onVocab}
         note={note}
       />
     );

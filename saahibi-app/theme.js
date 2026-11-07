@@ -28,6 +28,14 @@ export const COLORS = {
   rootLetters: '#b3392f', // root letters inside a word
   particle: '#1d5c46', // particles / prefixes (في، بِ، ال …)
 
+  // Mastery (Vocab tiles, quiz review) — weak red, strong green
+  weak: '#c0392b',
+  weakSoft: '#fbe4e0',
+  weakBorder: '#f1bfb7',
+  strong: '#23824f',
+  strongSoft: '#e1f3e7',
+  strongBorder: '#b5dfc4',
+
   // Text
   textPrimary: '#1d1d1b',
   textSecondary: '#6b6b63',
@@ -42,22 +50,22 @@ export const COLORS = {
   masculine: '#2c4a86',
   feminine: '#b54d7a',
 
+  // Quiz space — the dark prayer hall behind the imam
+  night: '#102820',
+  nightDeep: '#06120e',
+  nightSurface: '#17342b',
+  nightText: '#f3eee2',
+  nightMuted: '#9fb3a8',
+  lantern: '#f0c25a',
+  lanternOff: '#2a4a3e',
+  nightMiss: '#6b3a33',
+
   // Lines & misc
   border: '#e4e0d2',
   borderStrong: '#d4d0bf',
   danger: '#b3392f',
   shadow: '#000000',
 };
-
-/** Friendly pill colors for the root meaning cloud, on paper. */
-export const CLOUD_PALETTE = [
-  { text: '#1d5c46', soft: '#e3f1ea', solid: '#2f7a5f' }, // green
-  { text: '#8a5a12', soft: '#fbefd5', solid: '#c98a2b' }, // gold
-  { text: '#b3392f', soft: '#fbe3df', solid: '#c9503f' }, // coral
-  { text: '#2c4a86', soft: '#e3ebf8', solid: '#3f63a8' }, // blue
-  { text: '#8e3f73', soft: '#f6e3ef', solid: '#a8538b' }, // plum
-  { text: '#1f6f78', soft: '#ddf1f2', solid: '#2a8a94' }, // teal
-];
 
 export const SPACING = {
   xs: 4,

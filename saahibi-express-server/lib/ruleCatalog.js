@@ -23,7 +23,9 @@ export function normalizeEndpoint(urlOrPath) {
 
   const trimmed = urlOrPath.trim();
   const u = new URL(trimmed, 'http://local');
+  // `_` is the cache-buster React Native's fetch appends for `cache: 'no-store'`.
   const ignore = new Set([
+    '_',
     'limit',
     'surah',
     'adminIncludeHidden',

@@ -130,6 +130,7 @@ function buildMarifaNakiraExamples(records) {
       surahId: Number(nakiraExample.surahId),
       ayahNo: Number(nakiraExample.ayahNo),
       words: [{ wordNo: Number(nakiraExample.wordNo) }],
+      lemma: nakiraExample.lemma,
       beforeInterlude: [
         {
           type: 'text',
@@ -187,6 +188,7 @@ function buildMarifaNakiraExamples(records) {
       surahId: Number(marifaExample.noun.surahId),
       ayahNo: Number(marifaExample.noun.ayahNo),
       words: [{ wordNo: Number(marifaExample.noun.wordNo) }],
+      lemma: nakiraExample.lemma,
       beforeInterlude: [
         {
           type: 'text',

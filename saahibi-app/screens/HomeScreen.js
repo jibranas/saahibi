@@ -7,21 +7,29 @@ import {
   View,
 } from 'react-native';
 
-import {
-  CHAPTERS,
-  getCheatCardLesson,
-  getLessonsForChapter,
-} from '../data/chapters';
+import { CHAPTERS, getLessonsForChapter } from '../data/chapters';
 import { COLORS, RADII } from '../theme';
 import CurriculumTitle from '../components/CurriculumTitle';
+import LockIcon, { DoneIcon } from '../components/LockIcon';
 
-function ChapterCard({ chapter, index, lessonCount, onPress }) {
+function ChapterCard({ chapter, index, lessonCount, onPress, lock }) {
+  const locked = lock ? !lock.unlocked : false;
   return (
     <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      onPress={locked ? undefined : onPress}
+      disabled={locked}
+      accessibilityState={{ disabled: locked }}
+      accessibilityHint={locked ? 'Complete the previous chapter to unlock' : undefined}
+      style={({ pressed }) => [
+        styles.card,
+        locked && styles.cardLocked,
+        pressed && styles.cardPressed,
+      ]}
     >
-      <Text style={styles.chapterNo}>Chapter {index + 1}</Text>
+      <View style={styles.cardTop}>
+        <Text style={styles.chapterNo}>Chapter {index + 1}</Text>
+        {locked ? <LockIcon /> : lock?.complete ? <DoneIcon /> : null}
+      </View>
 
       <CurriculumTitle
         size="card"
@@ -32,10 +40,59 @@ function ChapterCard({ chapter, index, lessonCount, onPress }) {
 
       <View style={styles.cardFooter}>
         <Text style={styles.lessonCount}>
-          {lessonCount} {lessonCount === 1 ? 'lesson' : 'lessons'}
+          {locked
+            ? 'Finish the previous chapter'
+            : lock && lock.done > 0
+              ? `${lock.done} / ${lock.total} complete`
+              : `${lessonCount} ${lessonCount === 1 ? 'lesson' : 'lessons'}`}
         </Text>
-        <Text style={styles.arrow}>→</Text>
+        {locked ? null : <Text style={styles.arrow}>→</Text>}
       </View>
+    </Pressable>
+  );
+}
+
+function ResumeCard({ resume }) {
+  const continuing = resume.mode === 'continue';
+  const share =
+    continuing && resume.total > 0
+      ? Math.min(1, Math.max(0, resume.revealed / resume.total))
+      : 0;
+  return (
+    <Pressable
+      onPress={resume.onPress}
+      accessibilityRole="button"
+      accessibilityLabel={
+        continuing
+          ? `Continue ${resume.title}, card ${resume.index + 1} of ${resume.total}`
+          : `Up next: ${resume.title}`
+      }
+      style={({ pressed }) => [styles.resume, pressed && styles.cardPressed]}
+    >
+      <View style={styles.resumeTop}>
+        <Text style={styles.resumeKicker}>
+          {continuing ? 'Continue' : 'Up next'}
+          {resume.chapterNo > 0 ? `  ·  Chapter ${resume.chapterNo}` : ''}
+        </Text>
+        <View style={styles.resumeGo}>
+          <Text style={styles.resumeGoText}>→</Text>
+        </View>
+      </View>
+      <Text style={styles.resumeTitle} numberOfLines={2}>
+        {resume.title}
+      </Text>
+      {continuing ? (
+        <>
+          <Text style={styles.resumeMeta}>
+            Card {resume.index + 1} of {resume.total}
+          </Text>
+          <View style={styles.resumeTrack}>
+            <View style={[styles.resumeFill, { width: `${share * 100}%` }]} />
+          </View>
+        </>
+      ) : (
+        <Text style={styles.resumeMeta}>Start the next lesson</Text>
+      )}
     </Pressable>
   );
 }
@@ -44,6 +101,8 @@ export default function HomeScreen({
   onNavigate,
   hiddenRuleKeys,
   hiddenChapterKeys,
+  resume,
+  locks,
 }) {
   const hiddenChapters = hiddenChapterKeys ?? new Set();
   const chapters = CHAPTERS.filter((chapter) => !hiddenChapters.has(chapter.key));
@@ -59,16 +118,19 @@ export default function HomeScreen({
           <View style={styles.header}>
             <Text style={styles.brand}>Saahibi</Text>
             <Text style={styles.tag}>Your companion to Qur'anic Arabic</Text>
+            {resume ? (
+              <View style={styles.resumeWrap}>
+                <ResumeCard resume={resume} />
+              </View>
+            ) : null}
           </View>
         }
         renderItem={({ item, index }) => (
           <ChapterCard
             chapter={item}
             index={index}
-            lessonCount={
-              getLessonsForChapter(item.key, hiddenRuleKeys).length +
-              (getCheatCardLesson(item.key) ? 1 : 0)
-            }
+            lessonCount={getLessonsForChapter(item.key, hiddenRuleKeys).length}
+            lock={locks?.chapters?.[item.key]}
             onPress={() => onNavigate(`chapter:${item.key}`)}
           />
         )}
@@ -117,6 +179,17 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
+  cardLocked: {
+    opacity: 0.6,
+    backgroundColor: COLORS.surfaceAlt,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   cardPressed: {
     opacity: 0.85,
     transform: [{ scale: 0.99 }],
@@ -148,5 +221,68 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
     fontSize: 18,
     fontWeight: '700',
+  },
+  resumeWrap: {
+    // The header reserves room for the Feedback control; the card can use it.
+    marginRight: -104,
+    marginTop: 20,
+  },
+  resume: {
+    backgroundColor: COLORS.surfaceDeep,
+    borderRadius: RADII.xl,
+    padding: 20,
+    gap: 6,
+    shadowColor: COLORS.shadow,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  resumeTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  resumeKicker: {
+    color: COLORS.accent,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  resumeGo: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resumeGoText: {
+    color: COLORS.surfaceDeep,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  resumeTitle: {
+    color: COLORS.onPrimary,
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  resumeMeta: {
+    color: COLORS.onPrimary,
+    opacity: 0.7,
+    fontSize: 13,
+  },
+  resumeTrack: {
+    height: 4,
+    borderRadius: 2,
+    marginTop: 8,
+    backgroundColor: 'rgba(247, 245, 238, 0.18)',
+    overflow: 'hidden',
+  },
+  resumeFill: {
+    height: '100%',
+    borderRadius: 2,
+    backgroundColor: COLORS.accent,
   },
 });

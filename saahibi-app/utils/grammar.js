@@ -58,19 +58,21 @@ const POS_ROLES = {
   ACC: 'Accusative particle',
 };
 
-/** Three Kinds of Words stays on the introductory noun / verb / particle labels. */
+/**
+ * Three Kinds of Words stays on the introductory noun / verb / particle labels:
+ * every word is one of the three, so anything not a noun or verb is a particle.
+ */
 const THREE_KINDS_RULE_KEY = 'ayahs-with-vpn';
-const THREE_KINDS_ROLES = {
-  N: 'Ism (Noun)',
-  V: "Fi'l (Verb)",
-  P: 'Harf (Particle)',
-};
+const THREE_KINDS_NOUNS = new Set(['N', 'PN', 'ADJ', 'PRON', 'DEM', 'REL', 'T', 'LOC', 'IMPN']);
 
 /** Friendly role label for a part-of-speech code, or null. */
 export function roleFromPartOfSpeech(partOfSpeech, { ruleKey } = {}) {
   const code = String(partOfSpeech ?? '');
   if (ruleKey === THREE_KINDS_RULE_KEY) {
-    return THREE_KINDS_ROLES[code] ?? null;
+    if (!code) return null;
+    if (THREE_KINDS_NOUNS.has(code)) return 'Ism (Noun)';
+    if (code === 'V') return "Fi'l (Verb)";
+    return 'Harf (Particle)';
   }
   return POS_ROLES[code] ?? null;
 }

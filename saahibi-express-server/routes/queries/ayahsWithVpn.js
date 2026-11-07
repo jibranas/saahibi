@@ -5,10 +5,17 @@ import { fetchTranslationsForWords, wordKey } from '../../lib/translations.js';
 import { DEFAULT_SURAH_FILTER, fetchMorphologyOrdered, QURAN_SURAH_MAX, QURAN_SURAH_MIN } from '../../lib/morphologyScope.js';
 
 const router = Router();
+/**
+ * Ayahs with a verb, particle, noun run on three consecutive words. Each word
+ * must be a single segment, so nothing is attached (no وَ prefix, no ـهَا
+ * suffix) and every card word is plainly one kind.
+ */
 function findAyahsWithVpn(records) {
   const wordPosMap = new Map();
+  const segmentCount = new Map();
   for (const record of records) {
     const wk = `${record.SurahId}-${record.AyahNo}-${record.WordNo}`;
+    segmentCount.set(wk, (segmentCount.get(wk) || 0) + 1);
     if (!wordPosMap.has(wk)) {
       wordPosMap.set(wk, new Set());
     }
@@ -23,6 +30,7 @@ function findAyahsWithVpn(records) {
     const wk = `${record.SurahId}-${record.AyahNo}-${record.WordNo}`;
     const posSet = wordPosMap.get(wk);
     if (
+      segmentCount.get(wk) === 1 &&
       posSet &&
       posSet.size === 1 &&
       ['V', 'P', 'N'].includes(record.PartOfSpeech)

@@ -1,6 +1,8 @@
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { COLORS, RADII } from '../theme';
+import { OpenBookIcon, PlusOne, useVocabLanding, VocabCountBadge } from './VocabButton';
+import { useVocab } from './VocabContext';
 
 export const HUB_TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 92 : 72;
 
@@ -30,6 +32,17 @@ function SheetsIcon({ active }) {
   );
 }
 
+function PracticeIcon({ active }) {
+  const stroke = active ? COLORS.primary : COLORS.textMuted;
+  return (
+    <View style={styles.iconBox}>
+      <View style={[styles.target, { borderColor: stroke }]}>
+        <View style={[styles.targetDot, { backgroundColor: stroke }]} />
+      </View>
+    </View>
+  );
+}
+
 function Tab({ label, active, onPress, icon }) {
   return (
     <Pressable
@@ -50,13 +63,52 @@ function Tab({ label, active, onPress, icon }) {
 }
 
 /**
- * Hub bar: Chapters, plus Sheets once the learner has opened a cheat card.
+ * The Vocab tab. While the hub bar is up it is where words collected off
+ * example cards (e.g. a new word in Practice) fly to, with the same count
+ * badge, bounce and "+1" as the lesson's Vocab button.
+ */
+function VocabTab({ active, onPress }) {
+  const { landedCount } = useVocab();
+  const { anchorRef, bounce, glow, plusStyle } = useVocabLanding();
+  return (
+    <Animated.View style={[styles.tabSlot, { transform: [{ scale: bounce }] }]}>
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.tab,
+          active && styles.tabActive,
+          pressed && styles.tabPressed,
+        ]}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: active }}
+        accessibilityLabel={`Vocab, ${landedCount} words`}
+      >
+        <Animated.View pointerEvents="none" style={[styles.glow, { opacity: glow }]} />
+        <View ref={anchorRef} collapsable={false} style={styles.iconBox}>
+          <OpenBookIcon color={active ? COLORS.primary : COLORS.textMuted} />
+        </View>
+        <Text style={[styles.label, active && styles.labelActive]}>Vocab</Text>
+      </Pressable>
+      <VocabCountBadge count={landedCount} style={styles.vocabBadge} />
+      <PlusOne style={plusStyle} />
+    </Animated.View>
+  );
+}
+
+/**
+ * Hub bar: Chapters, plus Sheets once the learner has opened a cheat card,
+ * Vocab once they have collected a word, and Practice once they have
+ * completed a lesson.
  */
 export default function HubTabBar({
   active,
   onChapters,
   onCheatSheets,
+  onVocab,
+  onPractice,
   showSheets = false,
+  showVocab = false,
+  showPractice = false,
 }) {
   return (
     <View style={styles.wrap}>
@@ -73,6 +125,15 @@ export default function HubTabBar({
             active={active === 'cheatsheets'}
             onPress={onCheatSheets}
             icon={<SheetsIcon active={active === 'cheatsheets'} />}
+          />
+        ) : null}
+        {showVocab ? <VocabTab active={active === 'vocab'} onPress={onVocab} /> : null}
+        {showPractice ? (
+          <Tab
+            label="Practice"
+            active={active === 'practice'}
+            onPress={onPractice}
+            icon={<PracticeIcon active={active === 'practice'} />}
           />
         ) : null}
       </View>
@@ -111,6 +172,18 @@ const styles = StyleSheet.create({
   },
   tabActive: {
     backgroundColor: COLORS.primarySoft,
+  },
+  tabSlot: {
+    flex: 1,
+  },
+  glow: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: RADII.lg,
+    backgroundColor: COLORS.accentSoft,
+  },
+  vocabBadge: {
+    top: -4,
+    right: 6,
   },
   tabPressed: {
     opacity: 0.75,
@@ -172,5 +245,18 @@ const styles = StyleSheet.create({
   },
   pageLineShort: {
     width: '55%',
+  },
+  target: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  targetDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
 });
