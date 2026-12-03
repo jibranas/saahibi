@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, RADII } from '../theme';
+import { COLORS, RADII, TEXT } from '../theme';
 import { grammarChips } from '../utils/grammar';
 import { useChipIntroActions } from './GrammarChipIntroContext';
 
@@ -94,11 +94,10 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   heading: {
+    ...TEXT.kicker,
     color: COLORS.accent,
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 12,
     letterSpacing: 1.4,
-    textTransform: 'uppercase',
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -129,7 +128,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   chipOnDark: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: COLORS.glass,
   },
   chipCompact: {
     flexBasis: 'auto',
@@ -145,7 +144,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   chipValueOnDark: {
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
   },
   chipValueCompact: {
     fontSize: 11,
@@ -158,7 +157,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   chipLabelOnDark: {
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
     opacity: 0.65,
   },
 });

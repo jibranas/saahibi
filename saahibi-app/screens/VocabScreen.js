@@ -1,9 +1,9 @@
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import VocabBrowser from '../components/VocabBrowser';
-import { COLORS } from '../theme';
+import { COLORS, TEXT } from '../theme';
 
-export default function VocabScreen({ onPractice }) {
+export default function VocabScreen({ onOpenLesson }) {
   return (
     <View style={styles.root}>
       <View style={styles.header}>
@@ -11,7 +11,7 @@ export default function VocabScreen({ onPractice }) {
         <Text style={styles.tag}>Every word you've met, grouped by root</Text>
       </View>
       <View style={styles.body}>
-        <VocabBrowser onPractice={onPractice} />
+        <VocabBrowser onOpenLesson={onOpenLesson} />
       </View>
     </View>
   );
@@ -29,10 +29,10 @@ const styles = StyleSheet.create({
     paddingRight: 108,
   },
   brand: {
-    color: COLORS.primary,
-    fontSize: 36,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    ...TEXT.display,
+    color: COLORS.textPrimary,
+    fontSize: 48,
+    lineHeight: 50,
   },
   tag: {
     color: COLORS.textSecondary,

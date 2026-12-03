@@ -9,7 +9,8 @@ import {
   View,
 } from 'react-native';
 
-import { COLORS, RADII } from '../theme';
+import { COLORS, RADII, TEXT } from '../theme';
+import Tap from './Tap';
 import CheatSheetPaper from './CheatSheetPaper';
 
 const OPEN_SPRING = { friction: 9, tension: 60, useNativeDriver: true };
@@ -18,7 +19,7 @@ const SLIDE_DISTANCE = 480;
 
 function SheetCard({ sheet, onPress }) {
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
@@ -35,7 +36,7 @@ function SheetCard({ sheet, onPress }) {
       <Text style={styles.cardTitle} numberOfLines={2}>
         {sheet.title}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -114,7 +115,7 @@ export default function CheatSheetPicker({ visible, sheets, onSelect, onClose })
           ))}
         </ScrollView>
 
-        <Pressable
+        <Tap
           onPress={onClose}
           style={({ pressed }) => [
             styles.close,
@@ -124,7 +125,7 @@ export default function CheatSheetPicker({ visible, sheets, onSelect, onClose })
           accessibilityLabel="Close cheat cards"
         >
           <Text style={styles.closeText}>Close</Text>
-        </Pressable>
+        </Tap>
       </Animated.View>
     </View>
   );
@@ -166,9 +167,9 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   title: {
+    ...TEXT.title,
     color: COLORS.primary,
     fontSize: 22,
-    fontWeight: '800',
   },
   tag: {
     color: COLORS.textSecondary,
@@ -188,8 +189,6 @@ const styles = StyleSheet.create({
     width: 156,
   },
   cardPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.98 }],
   },
   page: {
     width: 150,
@@ -224,17 +223,17 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingVertical: 12,
     paddingHorizontal: 32,
-    borderRadius: RADII.md,
-    backgroundColor: COLORS.surface,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.glass,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.glassBorder,
   },
   closePressed: {
-    opacity: 0.85,
   },
   closeText: {
-    color: COLORS.primary,
-    fontSize: 15,
-    fontWeight: '800',
+    ...TEXT.kicker,
+    color: COLORS.textPrimary,
+    fontSize: 16,
+    letterSpacing: 0.8,
   },
 });

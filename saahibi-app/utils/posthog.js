@@ -70,5 +70,17 @@ export function screenAnalytics(screen) {
       properties: { rule_key: screen.slice('examples:'.length) },
     };
   }
+  if (screen.startsWith('report:')) {
+    return {
+      name: 'LessonReport',
+      properties: { rule_key: screen.slice('report:'.length) },
+    };
+  }
+  if (screen.startsWith('chapter-report:')) {
+    return {
+      name: 'ChapterReport',
+      properties: { chapter_key: screen.slice('chapter-report:'.length) },
+    };
+  }
   return { name: screen, properties: undefined };
 }

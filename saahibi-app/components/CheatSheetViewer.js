@@ -12,14 +12,15 @@ import {
   View,
 } from 'react-native';
 
-import { COLORS, RADII } from '../theme';
+import { COLORS, MOTION, RADII, TEXT } from '../theme';
+import Tap from './Tap';
 import { useEdgeBackPanResponder } from '../utils/edgeBackSwipe';
 import CheatSheetPaper from './CheatSheetPaper';
 
 const REST_TILT = '-2.5deg';
 const WAD_TILT = '24deg';
 const OPEN_SPRING = { friction: 7, tension: 58, useNativeDriver: true };
-const CLOSE_DURATION = 280;
+const CLOSE_DURATION = 180;
 const MIN_SCALE = 1;
 const MAX_SCALE = 4;
 const NATIVE_PINCH_ZOOM = Platform.OS === 'ios';
@@ -290,7 +291,7 @@ export default function CheatSheetViewer({ sheet, visible, onClose, children }) 
         </Animated.View>
 
         <Animated.View style={{ opacity: progress }}>
-          <Pressable
+          <Tap
             onPress={onClose}
             style={({ pressed }) => [
               styles.close,
@@ -300,7 +301,7 @@ export default function CheatSheetViewer({ sheet, visible, onClose, children }) 
             accessibilityLabel="Close cheat sheet"
           >
             <Text style={styles.closeText}>Close</Text>
-          </Pressable>
+          </Tap>
         </Animated.View>
         {children}
       </View>
@@ -350,7 +351,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.paper,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.paperBorder,
   },
   foldA: {
     top: '8%',
@@ -390,7 +391,7 @@ const styles = StyleSheet.create({
     left: '8%',
     right: '8%',
     height: 2,
-    backgroundColor: COLORS.borderStrong,
+    backgroundColor: COLORS.paperBorderStrong,
     opacity: 0.55,
     transform: [{ rotate: '-4deg' }],
   },
@@ -400,7 +401,7 @@ const styles = StyleSheet.create({
     bottom: '12%',
     left: '46%',
     width: 2,
-    backgroundColor: COLORS.borderStrong,
+    backgroundColor: COLORS.paperBorderStrong,
     opacity: 0.4,
     transform: [{ rotate: '7deg' }],
   },
@@ -410,7 +411,7 @@ const styles = StyleSheet.create({
     left: '18%',
     width: '64%',
     height: 2,
-    backgroundColor: COLORS.border,
+    backgroundColor: COLORS.paperBorder,
     opacity: 0.7,
     transform: [{ rotate: '28deg' }],
   },
@@ -418,16 +419,18 @@ const styles = StyleSheet.create({
     marginTop: 18,
     paddingVertical: 12,
     paddingHorizontal: 28,
-    borderRadius: RADII.md,
-    backgroundColor: COLORS.surface,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.glassStrong,
+    borderWidth: 1,
+    borderColor: COLORS.glassBorder,
     zIndex: 2,
   },
   closePressed: {
-    opacity: 0.85,
+    transform: [{ scale: MOTION.pressScale }],
   },
   closeText: {
-    color: COLORS.primary,
-    fontSize: 15,
-    fontWeight: '800',
+    ...TEXT.kicker,
+    color: COLORS.textPrimary,
+    fontSize: 16,
   },
 });

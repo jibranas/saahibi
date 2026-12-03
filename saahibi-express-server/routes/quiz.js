@@ -7,7 +7,6 @@ import { getRuleByKey } from '../lib/ruleCatalog.js';
 const router = Router();
 
 const MAX_LIST = 3000;
-const MAX_KNOWN_ROOTS = 300;
 
 function stringList(value) {
   if (!Array.isArray(value)) return [];
@@ -24,14 +23,11 @@ function requireDb(res) {
 }
 
 /**
- * GET /api/quiz/lesson/:ruleKey?done=key1,key2&known=root1,root2
+ * GET /api/quiz/lesson/:ruleKey
  * → `{ ruleKey, items: { [phraseRef]: item }, pending, missing }`
  *
  * Covers the lesson's shown cards and its reserve. `pending` means items are
- * still being generated in the background; the app refetches later. `done`
- * lists the learner's finished lessons, for grammar questions from them;
- * `known` the roots in their Vocab, so earlier-lesson words favour new forms
- * of those roots.
+ * still being generated in the background; the app refetches later.
  */
 router.get('/lesson/:ruleKey', async (req, res, next) => {
   try {
@@ -41,14 +37,7 @@ router.get('/lesson/:ruleKey', async (req, res, next) => {
       res.status(404).json({ error: `Unknown rule: ${ruleKey}` });
       return;
     }
-    const done = stringList(String(req.query.done ?? '').split(',')).filter((key) =>
-      getRuleByKey(key)
-    );
-    const knownRoots = stringList(String(req.query.known ?? '').split(',')).slice(
-      0,
-      MAX_KNOWN_ROOTS
-    );
-    const result = await lessonItems(ruleKey, done, { knownRoots });
+    const result = await lessonItems(ruleKey);
     res.set('Cache-Control', 'no-store');
     res.json({ ruleKey, ...result });
   } catch (err) {
@@ -58,7 +47,7 @@ router.get('/lesson/:ruleKey', async (req, res, next) => {
 
 /**
  * POST /api/quiz/practice
- * body: { completedRules[], knownRoots[], weak: { roots[], structures[],
+ * body: { completedRules[], knownRoots[], knownLemmas[], weak: { roots[], structures[],
  *         rules[] }, seenRefs[], recentIds[] }
  * → `{ questions: [{ kind: 'weak'|'review'|'new'|'cross', type, item }] }`
  */
@@ -70,6 +59,7 @@ router.post('/practice', async (req, res, next) => {
     const session = await buildPractice({
       completedRules: stringList(body.completedRules),
       knownRoots: stringList(body.knownRoots),
+      knownLemmas: stringList(body.knownLemmas),
       weak: {
         roots: stringList(weak.roots),
         structures: stringList(weak.structures),

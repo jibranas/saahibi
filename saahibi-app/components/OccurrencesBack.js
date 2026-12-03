@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
-import { COLORS, FONTS, RADII } from '../theme';
+import { COLORS, FONTS, RADII, TEXT } from '../theme';
+import Tap from './Tap';
 import { forArabicDisplay } from '../utils/arabicDisplay';
 import { playAyahAudio, stopAyahAudio } from '../utils/ayahAudio';
 import { formatAyahReference } from '../utils/surahNames';
@@ -21,7 +21,7 @@ function occurrenceKey(occurrence) {
 
 function PlayButton({ playing, onPress }) {
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       hitSlop={10}
       accessibilityRole="button"
@@ -33,7 +33,7 @@ function PlayButton({ playing, onPress }) {
       ]}
     >
       <Text style={styles.playGlyph}>{playing ? '■' : '▶'}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -142,7 +142,7 @@ function ExampleIdentity({ words, translation, chapterKey }) {
                 root={word.grammar?.root}
                 partOfSpeech={word.grammar?.partOfSpeech}
                 fontSize={16}
-                color={COLORS.onPrimary}
+                color={COLORS.onPanel}
                 style={styles.identityArabicSmall}
               />
               <GrammarChips
@@ -224,7 +224,7 @@ export default function OccurrencesBack({
         <View style={styles.badge}>
           <Text style={styles.badgeText}>In the Quran</Text>
         </View>
-        <Pressable
+        <Tap
           onPress={onFlipBack}
           hitSlop={10}
           accessibilityRole="button"
@@ -235,7 +235,7 @@ export default function OccurrencesBack({
           ]}
         >
           <Text style={styles.backButtonText}>Done ↺</Text>
-        </Pressable>
+        </Tap>
       </View>
 
       <ExampleIdentity
@@ -246,7 +246,7 @@ export default function OccurrencesBack({
 
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="small" color={COLORS.onPrimary} />
+          <ActivityIndicator size="small" color={COLORS.onPanel} />
           <Text style={styles.centeredText}>Searching the Quran…</Text>
         </View>
       ) : error ? (
@@ -276,7 +276,7 @@ export default function OccurrencesBack({
             })}
 
             {hasMore ? (
-              <Pressable
+              <Tap
                 onPress={onLoadMore}
                 disabled={loadingMore}
                 accessibilityRole="button"
@@ -286,13 +286,13 @@ export default function OccurrencesBack({
                 ]}
               >
                 {loadingMore ? (
-                  <ActivityIndicator size="small" color={COLORS.onPrimary} />
+                  <ActivityIndicator size="small" color={COLORS.onPanel} />
                 ) : (
                   <Text style={styles.loadMoreText}>
                     Load more · {occurrences.length} of {total}
                   </Text>
                 )}
-              </Pressable>
+              </Tap>
             ) : null}
           </ScrollView>
         </>
@@ -315,28 +315,26 @@ const styles = StyleSheet.create({
   badge: {
     borderRadius: RADII.pill,
     borderWidth: 1,
-    borderColor: COLORS.onPrimary,
+    borderColor: COLORS.onPanel,
     paddingVertical: 4,
     paddingHorizontal: 12,
   },
   badgeText: {
-    color: COLORS.onPrimary,
-    fontSize: 10,
-    fontWeight: '800',
+    ...TEXT.kicker,
+    color: COLORS.onPanel,
+    fontSize: 12,
     letterSpacing: 1.2,
-    textTransform: 'uppercase',
   },
   backButton: {
     borderRadius: RADII.pill,
     paddingVertical: 5,
     paddingHorizontal: 12,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: COLORS.glassStrong,
   },
   backButtonPressed: {
-    opacity: 0.6,
   },
   backButtonText: {
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.5,
@@ -345,14 +343,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingBottom: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.2)',
+    borderBottomColor: COLORS.glassBorder,
   },
   identityHead: {
     alignItems: 'center',
     marginBottom: 4,
   },
   identityWordPlate: {
-    backgroundColor: COLORS.paper,
+    backgroundColor: COLORS.glass,
     borderRadius: RADII.md,
     paddingHorizontal: 14,
     paddingVertical: 2,
@@ -370,7 +368,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   identityTranslation: {
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
     opacity: 0.75,
     fontSize: 12,
     fontStyle: 'italic',
@@ -388,7 +386,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   count: {
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
     opacity: 0.75,
     fontSize: 12,
     fontWeight: '600',
@@ -402,7 +400,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   row: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: COLORS.glass,
     borderRadius: RADII.md,
     paddingVertical: 12,
     paddingHorizontal: 12,
@@ -415,13 +413,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   reference: {
+    ...TEXT.kicker,
     flexShrink: 1,
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
     opacity: 0.8,
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 13,
     letterSpacing: 0.8,
-    textTransform: 'uppercase',
     textAlign: 'right',
   },
   playButton: {
@@ -429,7 +426,7 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 15,
     borderWidth: 1.5,
-    borderColor: COLORS.onPrimary,
+    borderColor: COLORS.onPanel,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -438,11 +435,9 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accent,
   },
   playButtonPressed: {
-    opacity: 0.6,
-    transform: [{ scale: 0.94 }],
   },
   playGlyph: {
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
     fontSize: 11,
     fontWeight: '700',
     lineHeight: 13,
@@ -458,7 +453,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.arabic,
     fontSize: 22,
     lineHeight: 40,
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
   },
   ayahWordHit: {
     backgroundColor: COLORS.accent,
@@ -466,7 +461,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   ayahWordHitText: {
-    color: COLORS.surfaceDeep,
+    color: COLORS.onAccent,
   },
   translation: {
     fontSize: 13,
@@ -475,12 +470,12 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   translationWord: {
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
     opacity: 0.8,
   },
   translationMatched: {
     backgroundColor: COLORS.accent,
-    color: COLORS.surfaceDeep,
+    color: COLORS.onAccent,
   },
   centered: {
     flex: 1,
@@ -490,7 +485,7 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
   },
   centeredText: {
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
     fontSize: 14,
     textAlign: 'center',
   },
@@ -501,15 +496,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderRadius: RADII.pill,
     borderWidth: 1.5,
-    borderColor: COLORS.onPrimary,
+    borderColor: COLORS.onPanel,
     minWidth: 180,
     alignItems: 'center',
   },
   loadMorePressed: {
-    opacity: 0.6,
   },
   loadMoreText: {
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.5,

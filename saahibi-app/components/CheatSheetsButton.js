@@ -1,23 +1,20 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, RADII } from '../theme';
+import { COLORS, RADII, TEXT } from '../theme';
+import Tap from './Tap';
 
 /**
- * Footer companion button that opens the cheat-card picker. Styled like a
- * small tilted paper sheet so it reads as "pull out a reference card".
+ * Footer companion button that opens the cheat-card picker. A glass pill with
+ * a small tilted page icon so it reads as "pull out a reference card".
  * `compact` stacks the icon over a short label to sit beside the Vocab button.
  */
 export default function CheatSheetsButton({ onPress, compact = false }) {
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Open cheat cards"
-      style={({ pressed }) => [
-        styles.button,
-        compact && styles.buttonCompact,
-        pressed && styles.pressed,
-      ]}
+      style={[styles.button, compact && styles.buttonCompact]}
     >
       <View style={[styles.pageIcon, compact && styles.pageIconCompact]}>
         <View style={styles.pageLine} />
@@ -30,7 +27,7 @@ export default function CheatSheetsButton({ onPress, compact = false }) {
       >
         {compact ? 'Sheets' : 'Cheat cards'}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -42,15 +39,10 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 14,
     paddingHorizontal: 12,
-    borderRadius: RADII.md,
-    backgroundColor: COLORS.paper,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.glass,
     borderWidth: 1,
-    borderColor: COLORS.paperEdge,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 1, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: COLORS.glassBorder,
   },
   buttonCompact: {
     flex: 1,
@@ -58,22 +50,18 @@ const styles = StyleSheet.create({
     gap: 3,
     paddingVertical: 7,
     paddingHorizontal: 6,
-  },
-  pressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.98 }],
+    borderRadius: RADII.lg,
   },
   pageIcon: {
     width: 15,
     height: 19,
     borderWidth: 1.6,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.textPrimary,
     borderRadius: 2,
     paddingTop: 4,
     paddingHorizontal: 2.5,
     gap: 2.5,
     transform: [{ rotate: '-4deg' }],
-    backgroundColor: COLORS.paperHighlight,
   },
   pageIconCompact: {
     height: 18,
@@ -83,20 +71,20 @@ const styles = StyleSheet.create({
   pageLine: {
     height: 1.4,
     borderRadius: 1,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.textPrimary,
     opacity: 0.85,
   },
   pageLineShort: {
     width: '55%',
   },
   label: {
-    color: COLORS.primary,
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.2,
+    ...TEXT.kicker,
+    color: COLORS.textPrimary,
+    fontSize: 14,
+    letterSpacing: 0.6,
     flexShrink: 1,
   },
   labelCompact: {
-    fontSize: 11,
+    fontSize: 12,
   },
 });

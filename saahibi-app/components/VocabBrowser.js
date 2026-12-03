@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet } from 'react-native';
 
-import { rootInsight, weakAreas } from '../utils/progress';
+import { rootInsight } from '../utils/progress';
 import { groupByRoot } from '../utils/vocab';
 import { useProgress } from './ProgressContext';
 import { useVocab } from './VocabContext';
@@ -15,20 +15,17 @@ const FADE_MS = 180;
  * Shared by the lesson bottom sheet and the hub Vocab tab. Weak roots,
  * structures and rules from quiz answers are flagged throughout.
  */
-export default function VocabBrowser({ onPractice }) {
+export default function VocabBrowser({ onOpenLesson }) {
   const { entries, sessionKeys } = useVocab();
   const { progress } = useProgress();
   const groups = useMemo(() => groupByRoot(entries), [entries]);
-  const weak = useMemo(() => {
-    const areas = weakAreas(progress.mastery);
-    return { structures: new Set(areas.structures) };
-  }, [progress.mastery]);
   const insights = useMemo(() => {
     const out = {};
     for (const g of groups) if (g.root) out[g.root] = rootInsight(progress.mastery, g.root);
     return out;
   }, [groups, progress.mastery]);
   const [openKey, setOpenKey] = useState(null);
+  const [filter, setFilter] = useState('all');
   const fade = useRef(new Animated.Value(1)).current;
 
   const openGroup = useMemo(
@@ -67,9 +64,8 @@ export default function VocabBrowser({ onPractice }) {
         <VocabRootDetail
           group={openGroup}
           onBack={onClose}
-          weak={weak}
           insight={openGroup.root ? insights[openGroup.root] : null}
-          onPractice={onPractice}
+          onOpenLesson={onOpenLesson}
         />
       ) : (
         <VocabRootGrid
@@ -78,7 +74,9 @@ export default function VocabBrowser({ onPractice }) {
           onOpenGroup={onOpen}
           mastery={progress.mastery}
           insights={insights}
-          onPractice={onPractice}
+          filter={filter}
+          onFilterChange={setFilter}
+          onOpenLesson={onOpenLesson}
         />
       )}
     </Animated.View>

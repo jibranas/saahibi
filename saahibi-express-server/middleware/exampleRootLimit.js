@@ -32,11 +32,12 @@ export const MAX_RESERVE_ROOTS = 10;
 
 /** Per-lesson overrides of the caps above. */
 const LESSON_LIMITS = {
-  'single-word-ism': { maxPerRoot: 1 },
-  'single-word-fil': { maxPerRoot: 1 },
+  'single-word-ism': { maxRoots: 5, maxPerRoot: 1 },
+  'single-word-fil': { maxRoots: 5, maxPerRoot: 1 },
   'single-word-harf': { maxRoots: Number.POSITIVE_INFINITY },
-  'ayahs-with-vpn': { maxPerRoot: 1 },
+  'ayahs-with-vpn': { maxRoots: 5, maxPerRoot: 1 },
   'tanween-irab': { maxRoots: 5 },
+  'dual-nouns-intro': { maxRoots: 5 },
 };
 
 const ROOT_POS = new Set(['N', 'ADJ', 'V', 'PN']);
@@ -118,10 +119,15 @@ export function rootKeyOf(example, pattern) {
 /**
  * Card indices with featured roots first (in `featured` order, preferred
  * lemma first within a root); every other card keeps its relative order.
+ * Cards that report `attestedCases` (how many i'rab states the word has in
+ * the Quran) sort by that first, so featured roots only break ties.
  */
-function featuredOrder(infos, featured) {
+function featuredOrder(infos, featured, examples) {
   const order = infos.map((_, i) => i);
-  if (!featured?.length) return order;
+  const completeness = (i) => -(examples?.[i]?.attestedCases ?? 0);
+  if (!featured?.length) {
+    return order.sort((a, b) => completeness(a) - completeness(b) || a - b);
+  }
 
   const rank = new Map();
   featured.forEach((entry, i) => {
@@ -138,7 +144,31 @@ function featuredOrder(infos, featured) {
   const scores = infos.map(score);
   return order.sort((a, b) => {
     const [x, y] = [scores[a], scores[b]];
-    return x[0] - y[0] || x[1] - y[1] || a - b;
+    return completeness(a) - completeness(b) || x[0] - y[0] || x[1] - y[1] || a - b;
+  });
+}
+
+/**
+ * Synthetic case forms (`noQuranExample`, no ayah) have no ref to group by.
+ * Give each the group of a Quran-attested card with the same lemma, so a
+ * word's Marfu/Mansub/Majrur set counts, moves and is capped as one.
+ */
+function groupSyntheticCards(infos, examples) {
+  if (!examples) return;
+  const byLemma = new Map();
+  infos.forEach((info, i) => {
+    const lemma = examples[i]?.lemma;
+    if (info.key && lemma && !examples[i].noQuranExample && !byLemma.has(lemma)) {
+      byLemma.set(lemma, info);
+    }
+  });
+  infos.forEach((info, i) => {
+    const example = examples[i];
+    if (info.key || !example?.noQuranExample || !example.lemma) return;
+    const sibling = byLemma.get(example.lemma);
+    infos[i] = sibling
+      ? { key: sibling.key, root: sibling.root, lemma: sibling.lemma }
+      : { key: `lemma:${example.lemma}`, lemma: example.lemma };
   });
 }
 
@@ -162,8 +192,9 @@ export function limitByRoot(
   const perReserveRoot = new Map();
 
   const infos = Array.from({ length }, (_, i) => rootInfoOf(examples?.[i], patterns?.[i]));
+  groupSyntheticCards(infos, examples);
 
-  for (const i of featuredOrder(infos, featured)) {
+  for (const i of featuredOrder(infos, featured, examples)) {
     const example = examples?.[i];
     const pattern = patterns?.[i];
     const rootKey = infos[i].key;

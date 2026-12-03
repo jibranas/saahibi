@@ -9,7 +9,8 @@ import {
   View,
 } from 'react-native';
 
-import { COLORS, RADII, SPACING } from '../theme';
+import { COLORS, RADII, SPACING, TEXT } from '../theme';
+import Tap from './Tap';
 import { useVocab, useVocabActions } from './VocabContext';
 
 const ENTER_MS = 220;
@@ -45,13 +46,13 @@ export default function VocabIntro({ onOpenVocab }) {
       Animated.sequence([
         Animated.timing(pulse, {
           toValue: 1,
-          duration: 700,
+          duration: 450,
           easing: Easing.inOut(Easing.quad),
           useNativeDriver: true,
         }),
         Animated.timing(pulse, {
           toValue: 0,
-          duration: 700,
+          duration: 450,
           easing: Easing.inOut(Easing.quad),
           useNativeDriver: true,
         }),
@@ -130,7 +131,7 @@ export default function VocabIntro({ onOpenVocab }) {
           watch word families grow. Tap Vocab anytime to review them.
         </Text>
         <View style={styles.actions}>
-          <Pressable
+          <Tap
             onPress={dismissIntro}
             accessibilityRole="button"
             style={({ pressed }) => [
@@ -139,14 +140,14 @@ export default function VocabIntro({ onOpenVocab }) {
             ]}
           >
             <Text style={styles.secondaryText}>Got it</Text>
-          </Pressable>
-          <Pressable
+          </Tap>
+          <Tap
             onPress={openVocab}
             accessibilityRole="button"
             style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
           >
             <Text style={styles.primaryText}>See my vocab</Text>
-          </Pressable>
+          </Tap>
         </View>
         <View style={[styles.arrow, { left: arrowLeft }]} />
       </Animated.View>
@@ -162,14 +163,14 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: COLORS.scrim,
   },
   ring: {
     position: 'absolute',
     borderRadius: RADII.md + RING_PAD,
     borderWidth: 2.5,
     borderColor: COLORS.accent,
-    backgroundColor: 'rgba(246, 236, 212, 0.18)',
+    backgroundColor: COLORS.glass,
   },
   bubble: {
     position: 'absolute',
@@ -195,11 +196,10 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '45deg' }],
   },
   kicker: {
+    ...TEXT.kicker,
     color: COLORS.accent,
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 13,
     letterSpacing: 1,
-    textTransform: 'uppercase',
     marginBottom: SPACING.sm,
   },
   copy: {
@@ -228,16 +228,16 @@ const styles = StyleSheet.create({
   primary: {
     flex: 1.4,
     paddingVertical: 13,
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
     backgroundColor: COLORS.surfaceDeep,
     alignItems: 'center',
   },
   primaryText: {
+    ...TEXT.kicker,
     color: COLORS.onPrimary,
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 17,
+    letterSpacing: 0.8,
   },
   pressed: {
-    opacity: 0.85,
   },
 });

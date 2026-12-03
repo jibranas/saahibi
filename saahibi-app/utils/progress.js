@@ -1,7 +1,65 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { CHAPTERS, getLessonNumber } from '../data/chapters';
 import { getRuleByKey } from '../data/rules';
 import { DIMENSION_LABELS } from './quizQuestions';
+
+/** Learner-facing name of each miss type: root meaning, word form, grammar rule. */
+export const WEAKNESS_LABEL = { meaning: 'Root meaning', form: 'Word form', rule: 'Grammar' };
+
+export const WEAKNESS_TYPES = ['meaning', 'form', 'rule'];
+
+/** What each weakness category tests — shared by Vocab → Weak and the reports. */
+export const WEAKNESS_DEFINITION = {
+  meaning: 'The core idea behind the root letters.',
+  form: 'How a specific form of the root translates.',
+  rule: 'Reading a word\'s case, gender, number or definiteness.',
+};
+
+/** What each weakness category means, shown when the learner picks it. */
+export const WEAKNESS_INFO = {
+  meaning: 'The core idea of the root letters.',
+  form: 'How this exact word form translates.',
+  rule: 'The word\'s case, gender, number or definiteness.',
+};
+
+function teaches(rule, dimension) {
+  return (
+    rule?.quiz?.ruleDimension === dimension ||
+    (Array.isArray(rule?.quiz?.teaches) && rule.quiz.teaches.includes(dimension))
+  );
+}
+
+function firstLessonFor(dimension) {
+  if (!dimension) return null;
+  for (const chapter of CHAPTERS) {
+    for (const key of chapter.lessonKeys) {
+      if (getRuleByKey(key)?.quiz?.ruleDimension === dimension) return key;
+    }
+  }
+  return null;
+}
+
+/**
+ * The lesson that teaches a grammar miss: `{ key, number, title,
+ * titleArabic, simpleTitle }`, or null. The lesson the question was asked in
+ * wins only if it teaches the dimension; otherwise the first lesson that does.
+ */
+export function grammarLesson(lessonKey, dimension) {
+  const asked = lessonKey ? getRuleByKey(lessonKey) : null;
+  const rule =
+    (asked && (!dimension || teaches(asked, dimension)) ? asked : null) ??
+    getRuleByKey(firstLessonFor(dimension)) ??
+    asked;
+  if (!rule) return null;
+  return {
+    key: rule.key,
+    number: getLessonNumber(rule.key),
+    title: rule.title ?? null,
+    titleArabic: rule.titleArabic ?? null,
+    simpleTitle: rule.simpleTitle ?? rule.title ?? rule.key,
+  };
+}
 
 const STORAGE_KEY = '@saahibi/progress';
 const MAX_SEEN = 6000;
@@ -34,7 +92,7 @@ export const MASTERY_RULES = {
  *     keep `confused: { 'Mansub>Majrur': n }` (correct > chosen).
  *   mastery.rootDetail: { [root]: { meaning, form, rule, all, misses, openSkills } } —
  *     every question asked about a root, by type, plus its last few misses
- *     `{ type, word, correct, chosen, dimension?, ruleKey?, at }`.
+ *     `{ type, word, ref, correct, chosen, dimension?, lessonKey?, ruleKey?, at }`.
  *     `openSkills: { 'form:<ruleKey>' | 'rule:<dimension>': { base, at } }`
  *     are form / grammar misses on this root, with the skill's right-answer
  *     count at the time (`base`).
@@ -180,11 +238,15 @@ function bumpRootDetail(detail, question, correct, now, mastery) {
     const miss = {
       type: key,
       word: question.word ?? question.item.arabic ?? null,
+      ref: question.item.phraseRef ?? null,
       correct: question.correctText ?? (key === 'rule' ? rule?.correct : null) ?? null,
       chosen: question.chosen ?? null,
       at: now,
     };
-    if (key === 'rule') miss.dimension = rule?.dimension ?? null;
+    if (key === 'rule') {
+      miss.dimension = rule?.dimension ?? null;
+      miss.lessonKey = question.lessonKey ?? null;
+    }
     if (key === 'form') miss.ruleKey = question.item.relatedRules?.[0] ?? question.item.ruleKey ?? null;
     next.misses = [miss, ...(base.misses ?? [])].slice(0, MAX_ROOT_MISSES);
 
@@ -207,7 +269,7 @@ function bumpRootDetail(detail, question, correct, now, mastery) {
 /**
  * Fold one answered question into mastery. `question` is
  * `{ type: 'rootMeaning'|'structureMeaning'|'rule', item, rule?, chosen,
- *    correctText?, word? }`.
+ *    correctText?, word?, lessonKey? }`.
  */
 export function applyAnswer(mastery, question, correct, now = Date.now()) {
   const next = {
@@ -228,6 +290,7 @@ export function applyAnswer(mastery, question, correct, now = Date.now()) {
     const rule = question.rule ?? item.questions?.rule;
     if (rule?.dimension) {
       const tally = { ...bumpTally(next.rules[rule.dimension], correct, now), ...missWord };
+      if (!correct && question.lessonKey) tally.lessonKey = question.lessonKey;
       if (!correct && question.chosen) {
         const key = `${rule.correct}>${question.chosen}`;
         tally.confused = { ...(tally.confused ?? {}), [key]: (tally.confused?.[key] ?? 0) + 1 };
@@ -300,7 +363,7 @@ export function missText(miss, { labeled = true } = {}) {
   const chose = miss.chosen ? `chose "${miss.chosen}"` : 'missed it';
   const right = miss.correct ? `, it was "${miss.correct}"` : '';
   if (miss.type === 'rule') {
-    const label = DIMENSION_LABELS[miss.dimension] ?? 'Rule';
+    const label = DIMENSION_LABELS[miss.dimension] ?? WEAKNESS_LABEL.rule;
     const body = `${miss.chosen ? `chose ${miss.chosen}` : 'missed it'}${
       miss.correct ? `, it was ${miss.correct}` : ''
     }`;
@@ -308,11 +371,8 @@ export function missText(miss, { labeled = true } = {}) {
   }
   const body = `${chose}${right}`;
   if (!labeled) return capitalize(body);
-  if (miss.type === 'form') return `Form: ${body}`;
-  return `Meaning: ${body}`;
+  return `${WEAKNESS_LABEL[miss.type] ?? WEAKNESS_LABEL.meaning}: ${body}`;
 }
-
-const TYPE_LABEL = { meaning: 'meaning', form: 'form', rule: 'grammar rule' };
 
 /**
  * Everything the Vocab screens show about a root:
@@ -323,12 +383,21 @@ const TYPE_LABEL = { meaning: 'meaning', form: 'form', rule: 'grammar rule' };
 export function rootInsight(mastery, root) {
   const status = rootStatus(mastery, root);
   if (status !== 'weak') {
-    return { status: null, headline: null, line: null, misses: [], clear: null };
+    return {
+      status: null,
+      headline: null,
+      line: null,
+      misses: [],
+      clear: null,
+      categories: new Set(),
+    };
   }
   const detail = mastery?.rootDetail?.[root];
   const gaps = openSkillGaps(mastery, root);
   const meaningOpen = meaningWeak(mastery, root);
   const misses = (detail?.misses ?? []).filter((miss) => missIsOpen(miss, gaps, meaningOpen));
+  const categories = new Set(gaps.map((g) => g.kind));
+  if (meaningOpen) categories.add('meaning');
 
   const latest = misses[0];
   const gap = gaps[0];
@@ -341,15 +410,32 @@ export function rootInsight(mastery, root) {
       line: missText(skillMiss) ?? 'Missed recently',
       misses,
       clear: { label: gap.label, done: gap.done, need: gap.need },
+      categories,
     };
   }
   return {
     status,
-    headline: `Weak: ${TYPE_LABEL[latest?.type] ?? 'meaning'}`,
+    headline: `Weak: ${WEAKNESS_LABEL[latest?.type] ?? WEAKNESS_LABEL.meaning}`,
     line: missText(latest) ?? 'Missed recently',
     misses,
     clear: null,
+    categories,
   };
+}
+
+/**
+ * Open misses of one type (`meaning` | `form` | `rule`) across every weak
+ * root, newest first: `[{ root, word, chosen, correct, dimension, lessonKey, at }]`.
+ */
+export function categoryMisses(mastery, type) {
+  const out = [];
+  for (const root of Object.keys(mastery?.rootDetail ?? {})) {
+    const { misses } = rootInsight(mastery, root);
+    for (const miss of misses) {
+      if (miss.type === type) out.push({ ...miss, root });
+    }
+  }
+  return out.sort((a, b) => b.at - a.at);
 }
 
 /** Add cards to `seen`, dropping the oldest entries past the cap. */

@@ -5,6 +5,9 @@
  *   node scripts/generateQuizItems.mjs --all
  *   node scripts/generateQuizItems.mjs --all --max 10     # at most 10 new per rule
  *   node scripts/generateQuizItems.mjs --all --revalidate # re-check stored items, regenerate failures
+ *   node scripts/generateQuizItems.mjs --all --revalidate --dry-run # only list failures
+ *   node scripts/generateQuizItems.mjs --all --revalidate --practice # lessons and practice-only items
+ *   node scripts/generateQuizItems.mjs --all --revalidate --skip <phraseRef> # leave one item alone
  *
  * Covers each lesson's shown cards and its reserve (the roots past the
  * 10-root cap). Only cards without a current item are sent to the model, so
@@ -16,25 +19,31 @@ import 'dotenv/config';
 
 import app from '../app.js';
 import { connectDb, isDbConnected } from '../db.js';
-import { ensureQuizItemsForRule, revalidateRule } from '../lib/quizGenerator.js';
+import { ensureQuizItemsForRule, revalidatePractice, revalidateRule } from '../lib/quizGenerator.js';
 import { RULES } from '../lib/ruleCatalog.js';
 
 function parseArgs(argv) {
-  const args = { rules: [], all: false, max: Infinity, revalidate: false };
+  const args = { rules: [], all: false, max: Infinity, revalidate: false, dryRun: false, practice: false, skip: new Set() };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--all') args.all = true;
     else if (arg === '--rule') args.rules.push(argv[++i]);
     else if (arg === '--max') args.max = Number(argv[++i]) || Infinity;
     else if (arg === '--revalidate') args.revalidate = true;
+    else if (arg === '--dry-run') args.dryRun = true;
+    else if (arg === '--practice') args.practice = true;
+    else if (arg === '--skip') args.skip.add(argv[++i]);
   }
   return args;
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  if (!args.all && args.rules.length === 0) {
-    console.error('Usage: generateQuizItems.mjs (--rule <key> | --all) [--max n] [--revalidate]');
+  const practiceOnly = args.revalidate && args.practice;
+  if (!args.all && args.rules.length === 0 && !practiceOnly) {
+    console.error(
+      'Usage: generateQuizItems.mjs (--rule <key> | --all) [--max n] [--revalidate [--practice] [--dry-run]]'
+    );
     process.exit(1);
   }
 
@@ -57,9 +66,17 @@ async function main() {
     let failed = 0;
     let fixed = 0;
     let hidden = 0;
-    for (const ruleKey of keys) {
+    for (const ruleKey of args.practice ? [...keys, 'practice'] : keys) {
       try {
-        const result = await revalidateRule(ruleKey, { baseUrl });
+        const result =
+          ruleKey === 'practice'
+            ? await revalidatePractice({ dryRun: args.dryRun, skip: args.skip })
+            : await revalidateRule(ruleKey, { baseUrl, dryRun: args.dryRun, skip: args.skip });
+        for (const { doc, reason, detail } of result.failures ?? []) {
+          console.log(
+            `[quiz] ${ruleKey} ${doc.arabic} ${doc.phraseRef} (${reason}): ${detail ?? doc.questions.rootMeaning.correct}`
+          );
+        }
         failed += result.failed;
         fixed += result.fixed;
         hidden += result.hidden;

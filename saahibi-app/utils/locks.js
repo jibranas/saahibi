@@ -3,11 +3,9 @@ import { CHAPTERS, getLessonsForChapter } from '../data/chapters';
 /**
  * Which chapters and lessons are open.
  *
- *  - The first visible chapter is entirely open (every lesson unlocked) and
- *    never blocks: the second chapter is always unlocked too. Every chapter
- *    after that unlocks once every lesson in the chapter before it is
- *    complete.
- *  - Inside a later chapter the first lesson is open, and each later one
+ *  - The first visible chapter is unlocked. Every chapter after that unlocks
+ *    once every lesson in the chapter before it is complete.
+ *  - Inside an unlocked chapter the first lesson is open, and each later one
  *    opens once the lesson before it is complete.
  *  - Hidden lessons and chapters, and lessons that aren't `available` yet,
  *    never block progress.
@@ -25,7 +23,6 @@ export function buildLocks(lessonsProgress, { hiddenRuleKeys, hiddenChapterKeys 
   let first = true;
   for (const chapter of CHAPTERS) {
     if (hiddenChapters.has(chapter.key)) continue;
-    const openChapter = first;
     const chapterUnlocked = first || prevChapterComplete;
     first = false;
 
@@ -40,7 +37,7 @@ export function buildLocks(lessonsProgress, { hiddenRuleKeys, hiddenChapterKeys 
     for (const unit of units) {
       const complete = isComplete(unit.key);
       lessons[unit.key] = {
-        unlocked: openChapter || (chapterUnlocked && prevComplete),
+        unlocked: chapterUnlocked && prevComplete,
         complete,
       };
       if (!unit.blocking) continue;
@@ -51,7 +48,7 @@ export function buildLocks(lessonsProgress, { hiddenRuleKeys, hiddenChapterKeys 
 
     const complete = done === total;
     chapters[chapter.key] = { unlocked: chapterUnlocked, complete, done, total };
-    prevChapterComplete = openChapter || complete;
+    prevChapterComplete = complete;
   }
 
   return { chapters, lessons };

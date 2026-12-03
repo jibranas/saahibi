@@ -1,13 +1,14 @@
-import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, RADII } from '../theme';
+import { COLORS, RADII, TEXT } from '../theme';
+import Tap from './Tap';
 import { OpenBookIcon, PlusOne, useVocabLanding, VocabCountBadge } from './VocabButton';
 import { useVocab } from './VocabContext';
 
 export const HUB_TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 92 : 72;
 
 function ChaptersIcon({ active }) {
-  const stroke = active ? COLORS.primary : COLORS.textMuted;
+  const stroke = active ? COLORS.onPrimary : COLORS.textSecondary;
   return (
     <View style={styles.iconBox}>
       <View style={[styles.book, { borderColor: stroke }]}>
@@ -20,7 +21,7 @@ function ChaptersIcon({ active }) {
 }
 
 function SheetsIcon({ active }) {
-  const stroke = active ? COLORS.primary : COLORS.textMuted;
+  const stroke = active ? COLORS.onPrimary : COLORS.textSecondary;
   return (
     <View style={styles.iconBox}>
       <View style={[styles.page, { borderColor: stroke }]}>
@@ -33,7 +34,7 @@ function SheetsIcon({ active }) {
 }
 
 function PracticeIcon({ active }) {
-  const stroke = active ? COLORS.primary : COLORS.textMuted;
+  const stroke = active ? COLORS.onPrimary : COLORS.textSecondary;
   return (
     <View style={styles.iconBox}>
       <View style={[styles.target, { borderColor: stroke }]}>
@@ -45,20 +46,16 @@ function PracticeIcon({ active }) {
 
 function Tab({ label, active, onPress, icon }) {
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.tab,
-        active && styles.tabActive,
-        pressed && styles.tabPressed,
-      ]}
+      style={[styles.tab, active && styles.tabActive]}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       accessibilityLabel={label}
     >
       {icon}
       <Text style={[styles.label, active && styles.labelActive]}>{label}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -72,23 +69,19 @@ function VocabTab({ active, onPress }) {
   const { anchorRef, bounce, glow, plusStyle } = useVocabLanding();
   return (
     <Animated.View style={[styles.tabSlot, { transform: [{ scale: bounce }] }]}>
-      <Pressable
+      <Tap
         onPress={onPress}
-        style={({ pressed }) => [
-          styles.tab,
-          active && styles.tabActive,
-          pressed && styles.tabPressed,
-        ]}
+        style={[styles.tab, active && styles.tabActive]}
         accessibilityRole="tab"
         accessibilityState={{ selected: active }}
         accessibilityLabel={`Vocab, ${landedCount} words`}
       >
         <Animated.View pointerEvents="none" style={[styles.glow, { opacity: glow }]} />
         <View ref={anchorRef} collapsable={false} style={styles.iconBox}>
-          <OpenBookIcon color={active ? COLORS.primary : COLORS.textMuted} />
+          <OpenBookIcon color={active ? COLORS.onPrimary : COLORS.textSecondary} />
         </View>
         <Text style={[styles.label, active && styles.labelActive]}>Vocab</Text>
-      </Pressable>
+      </Tap>
       <VocabCountBadge count={landedCount} style={styles.vocabBadge} />
       <PlusOne style={plusStyle} />
     </Animated.View>
@@ -152,50 +145,42 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     backgroundColor: COLORS.surface,
-    borderRadius: RADII.xl,
+    borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: 6,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 6,
+    padding: 5,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: RADII.lg,
-    gap: 4,
+    paddingVertical: 7,
+    borderRadius: RADII.pill,
+    gap: 3,
   },
   tabActive: {
-    backgroundColor: COLORS.primarySoft,
+    backgroundColor: COLORS.primary,
   },
   tabSlot: {
     flex: 1,
   },
   glow: {
     ...StyleSheet.absoluteFillObject,
-    borderRadius: RADII.lg,
+    borderRadius: RADII.pill,
     backgroundColor: COLORS.accentSoft,
   },
   vocabBadge: {
     top: -4,
     right: 6,
   },
-  tabPressed: {
-    opacity: 0.75,
-  },
   label: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+    ...TEXT.kicker,
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    letterSpacing: 0.6,
   },
   labelActive: {
-    color: COLORS.primary,
+    color: COLORS.onPrimary,
   },
   iconBox: {
     height: 24,

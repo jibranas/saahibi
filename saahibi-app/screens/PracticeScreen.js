@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,10 +13,20 @@ import ExampleCard from '../components/ExampleCard';
 import { useProgress, useProgressActions } from '../components/ProgressContext';
 import QuizCard from '../components/QuizCard';
 import RevealList from '../components/RevealList';
+import NewWordsReveal from '../components/NewWordsReveal';
+import {
+  CategoryBars,
+  NextCard,
+  ReportBanner,
+  ScoreRows,
+  Section,
+} from '../components/ReportParts';
 import { WeakAreasList } from '../components/WeakAreas';
-import { useVocabActions } from '../components/VocabContext';
+import { useVocab, useVocabActions } from '../components/VocabContext';
 import { getRuleByKey } from '../data/rules';
-import { COLORS, RADII, TYPE } from '../theme';
+import { COLORS, RADII, TEXT } from '../theme';
+import Tap from '../components/Tap';
+import { PRACTICE_KINDS, practiceNewWords, practiceReport } from '../utils/lessonReport';
 import { knownRoots, weakAreas } from '../utils/progress';
 import { fetchPractice } from '../utils/quizApi';
 import { fxCorrect, fxMiss, fxRound } from '../utils/quizFx';
@@ -33,6 +42,13 @@ const FEATURE_LABELS = {
   jarPrefix: 'Attached preposition',
 };
 
+const PRACTICE_KIND_LABELS = {
+  weak: 'Weak spots',
+  review: 'Review',
+  new: 'New words',
+  cross: 'Decoded new words',
+};
+
 const KIND_KICKERS = {
   weak: 'Weak spot',
   review: 'Review',
@@ -44,6 +60,13 @@ function completedRuleKeys(lessons) {
   return Object.entries(lessons)
     .filter(([key, entry]) => entry?.completedAt && getRuleByKey(key))
     .map(([key]) => key);
+}
+
+/** Lemmas already in the vocab: a practice "new word" is a lemma not among them. */
+function knownLemmas(entries) {
+  return Object.keys(entries ?? {})
+    .filter((key) => key.startsWith('lemma:'))
+    .map((key) => key.slice('lemma:'.length));
 }
 
 function toVocabWords(item) {
@@ -62,11 +85,14 @@ function toVocabWords(item) {
  * from finished lessons and cross-pollinated words — Quran words never shown
  * in a lesson that combine a known root with forms from separate lessons.
  */
-export default function PracticeScreen() {
+export default function PracticeScreen({ onOpenLesson }) {
   const posthog = usePostHog();
   const { progress } = useProgress();
   const { recordAnswer, markSeen, finishPractice } = useProgressActions();
   const { recordCard } = useVocabActions();
+  const { entries: vocabEntries, reduceMotion } = useVocab();
+  const vocabRef = useRef(vocabEntries);
+  vocabRef.current = vocabEntries;
   const [session, setSession] = useState({ status: 'loading', questions: [] });
   const [focus, setFocus] = useState({ index: 0, revealed: 1 });
   const [answers, setAnswers] = useState({});
@@ -87,6 +113,7 @@ export default function PracticeScreen() {
     fetchPractice({
       completedRules: completed,
       knownRoots: knownRoots(progress.seen),
+      knownLemmas: knownLemmas(vocabRef.current),
       weak,
       seenRefs: Object.keys(progress.seen),
       recentIds: progress.practice.recentIds,
@@ -147,6 +174,7 @@ export default function PracticeScreen() {
           chosen: current.display.options[chosen],
           correctText: current.display.options[current.display.correctIndex],
           word: current.display.arabic,
+          lessonKey: current.item.ruleKey,
         },
         correct
       );
@@ -177,6 +205,7 @@ export default function PracticeScreen() {
       correct: score,
       new_words: session.questions.filter((q) => q.kind === 'new').length,
       cross_words: session.questions.filter((q) => q.kind === 'cross').length,
+      new_word_tiles: practiceNewWords(session.questions, vocabRef.current).length,
     });
     setSession((s) => ({ ...s, status: 'done' }));
   }, [session.questions, answers, finishPractice, posthog]);
@@ -246,6 +275,16 @@ export default function PracticeScreen() {
 
   const restart = useCallback(() => setRound((r) => r + 1), []);
 
+  const done = session.status === 'done';
+  const report = useMemo(
+    () => (done ? practiceReport(session.questions, answers) : null),
+    [done, session.questions, answers]
+  );
+  const newWords = useMemo(
+    () => (done ? practiceNewWords(session.questions, vocabEntries) : []),
+    [done, session.questions, vocabEntries]
+  );
+
   let content;
   if (session.status === 'loading') {
     content = (
@@ -269,24 +308,55 @@ export default function PracticeScreen() {
     content = (
       <View style={styles.centered}>
         <Text style={styles.error}>{session.error}</Text>
-        <Pressable onPress={restart} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
+        <Tap onPress={restart} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
           <Text style={styles.primaryText}>Try again</Text>
-        </Pressable>
+        </Tap>
       </View>
     );
-  } else if (session.status === 'done') {
-    const score = Object.values(answers).filter((a) => a.correct).length;
+  } else if (done) {
+    const missed = report.correct < report.total;
     content = (
-      <ScrollView contentContainerStyle={styles.results}>
-        <Text style={styles.resultsKicker}>Practice complete</Text>
-        <Text style={styles.resultsScore}>
-          {score} / {session.questions.length}
-        </Text>
-        <Text style={styles.resultsSub}>Your weak areas</Text>
-        <WeakAreasList mastery={progress.mastery} />
-        <Pressable onPress={restart} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-          <Text style={styles.primaryText}>Practice again</Text>
-        </Pressable>
+      <ScrollView contentContainerStyle={styles.results} showsVerticalScrollIndicator={false}>
+        <ReportBanner
+          eyebrow="Practice round"
+          headline="Practice complete"
+          simpleTitle={`${report.correct} of ${report.total} right`}
+        />
+
+        <NewWordsReveal title="New words" words={newWords} reduceMotion={reduceMotion} />
+
+        <Section title="How you did">
+          <CategoryBars byType={report.byType} details={report.answersByType} />
+          {missed ? (
+            <Text style={styles.reportNote}>
+              Tap a row to see your answers. Missed words are waiting in Vocab → Weak.
+            </Text>
+          ) : (
+            <Text style={styles.reportNoteGood}>A perfect round. Tap a row to see your answers.</Text>
+          )}
+        </Section>
+
+        <Section title="By question">
+          <ScoreRows
+            rows={PRACTICE_KINDS.map((kind) => ({
+              key: kind,
+              label: PRACTICE_KIND_LABELS[kind],
+              ...report.byKind[kind],
+            }))}
+            details={report.answersByKind}
+          />
+        </Section>
+
+        <Text style={styles.resultsSub}>Still to work on</Text>
+        <WeakAreasList mastery={progress.mastery} onOpenLesson={onOpenLesson} />
+
+        <NextCard
+          eyebrow="Up next"
+          title="Another round"
+          body="Ten new questions, starting with your weak spots."
+          buttonLabel="Practice again →"
+          onPress={restart}
+        />
       </ScrollView>
     );
   } else if (stream.length > 0) {
@@ -346,9 +416,10 @@ const styles = StyleSheet.create({
     paddingRight: 112,
   },
   title: {
-    color: COLORS.primary,
-    fontSize: 28,
-    fontWeight: '800',
+    ...TEXT.display,
+    color: COLORS.textPrimary,
+    fontSize: 48,
+    lineHeight: 50,
   },
   sub: {
     color: COLORS.textSecondary,
@@ -416,27 +487,26 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   newTagText: {
-    color: COLORS.surfaceDeep,
-    fontSize: 11,
-    fontWeight: '800',
+    ...TEXT.kicker,
+    color: COLORS.onAccent,
+    fontSize: 13,
     letterSpacing: 0.6,
-    textTransform: 'uppercase',
   },
   primary: {
     backgroundColor: COLORS.surfaceDeep,
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
     paddingVertical: 14,
     paddingHorizontal: 24,
     alignItems: 'center',
     alignSelf: 'stretch',
   },
   pressed: {
-    opacity: 0.85,
   },
   primaryText: {
+    ...TEXT.kicker,
     color: COLORS.onPrimary,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 18,
+    letterSpacing: 0.8,
   },
   crossNote: {
     marginTop: 14,
@@ -455,32 +525,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   results: {
-    paddingHorizontal: 24,
-    paddingBottom: 32,
-    gap: 12,
-    alignItems: 'stretch',
-  },
-  resultsKicker: {
-    color: COLORS.accent,
-    fontSize: TYPE.kicker,
-    fontWeight: '800',
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
-    textAlign: 'center',
-    marginTop: 24,
-  },
-  resultsScore: {
-    color: COLORS.primary,
-    fontSize: 44,
-    fontWeight: '800',
-    textAlign: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 40,
   },
   resultsSub: {
+    ...TEXT.kicker,
     color: COLORS.textSecondary,
     fontSize: 13,
-    fontWeight: '700',
-    textTransform: 'uppercase',
     letterSpacing: 1,
-    marginTop: 8,
+    marginTop: 24,
+    marginBottom: 8,
+  },
+  reportNote: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+  },
+  reportNoteGood: {
+    color: COLORS.strong,
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

@@ -1,6 +1,7 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, RADII, SPACING } from '../theme';
+import { COLORS, RADII, SPACING, TEXT } from '../theme';
+import Tap from './Tap';
 import CheatSheetPaper from './CheatSheetPaper';
 
 /**
@@ -24,14 +25,14 @@ You unlocked your first cheat card! You’re going to need to refer back to your
             </ScrollView>
           ) : null}
 
-          <Pressable
+          <Tap
             onPress={onDismiss}
             accessibilityRole="button"
             accessibilityLabel="Got it"
             style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
           >
             <Text style={styles.ctaText}>Got it</Text>
-          </Pressable>
+          </Tap>
         </View>
       </View>
   );
@@ -42,7 +43,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     zIndex: 40,
     elevation: 40,
-    backgroundColor: 'rgba(0, 0, 0, 0.58)',
+    backgroundColor: COLORS.scrim,
     justifyContent: 'center',
     paddingHorizontal: SPACING.lg,
   },
@@ -55,11 +56,10 @@ const styles = StyleSheet.create({
     maxHeight: '86%',
   },
   kicker: {
+    ...TEXT.kicker,
     color: COLORS.accent,
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 13,
     letterSpacing: 1,
-    textTransform: 'uppercase',
     marginBottom: SPACING.sm,
   },
   copy: {
@@ -79,16 +79,16 @@ const styles = StyleSheet.create({
   },
   cta: {
     backgroundColor: COLORS.surfaceDeep,
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
     paddingVertical: 14,
     alignItems: 'center',
   },
   ctaPressed: {
-    opacity: 0.88,
   },
   ctaText: {
+    ...TEXT.kicker,
     color: COLORS.onPrimary,
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 18,
+    letterSpacing: 0.8,
   },
 });

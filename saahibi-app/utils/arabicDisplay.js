@@ -16,6 +16,10 @@ export function forArabicDisplay(text) {
     // Small high rounded / rectangular zero → ordinary sukun
     .replace(/\u06DF/g, '\u0652')
     .replace(/\u06E0/g, '\u0652')
+    // Iqlab: tanween before a ب carries a small meem (كَافِرٍۭ, ءَايَٰتٌۢ).
+    // QPC Hafs stacks it on top of the full tanween and it only means anything
+    // next to the following word, so drop it from the standalone word.
+    .replace(/([\u064B-\u064D])[\u06E2\u06ED]/g, '$1')
     // Ibrahim is stored as إِبْرَٰهِۦم: a superscript alif and a small yeh.
     // This font does not join those marks, so the heh splits away from the
     // meem. Spell both long vowels as ordinary letters.

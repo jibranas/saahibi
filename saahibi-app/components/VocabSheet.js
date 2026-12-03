@@ -7,7 +7,8 @@ import {
   View,
 } from 'react-native';
 
-import { COLORS, RADII } from '../theme';
+import { COLORS, RADII, TEXT } from '../theme';
+import Tap from './Tap';
 import VocabBrowser from './VocabBrowser';
 
 const OPEN_SPRING = { friction: 9, tension: 60, useNativeDriver: true };
@@ -20,7 +21,7 @@ const SLIDE_DISTANCE = 640;
  * the same reason as CheatSheetPicker: only one native Modal may be in play.
  * Back is handled by App.goBack, so an open root page closes before the sheet.
  */
-export default function VocabSheet({ visible, onClose }) {
+export default function VocabSheet({ visible, onClose, onOpenLesson }) {
   const progress = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(false);
 
@@ -65,7 +66,7 @@ export default function VocabSheet({ visible, onClose }) {
             <Text style={styles.title}>Vocabulary</Text>
             <Text style={styles.tag}>Words you've met, grouped by root</Text>
           </View>
-          <Pressable
+          <Tap
             onPress={onClose}
             hitSlop={10}
             style={({ pressed }) => [styles.close, pressed && styles.closePressed]}
@@ -73,11 +74,11 @@ export default function VocabSheet({ visible, onClose }) {
             accessibilityLabel="Close vocabulary"
           >
             <Text style={styles.closeText}>Done</Text>
-          </Pressable>
+          </Tap>
         </View>
 
         <View style={styles.body}>
-          <VocabBrowser />
+          <VocabBrowser onOpenLesson={onOpenLesson} />
         </View>
       </Animated.View>
     </View>
@@ -128,9 +129,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
+    ...TEXT.title,
     color: COLORS.primary,
     fontSize: 22,
-    fontWeight: '800',
   },
   tag: {
     color: COLORS.textSecondary,
@@ -141,17 +142,17 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.glass,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.glassBorder,
   },
   closePressed: {
-    opacity: 0.8,
   },
   closeText: {
-    color: COLORS.primary,
-    fontSize: 14,
-    fontWeight: '800',
+    ...TEXT.kicker,
+    color: COLORS.textPrimary,
+    fontSize: 15,
+    letterSpacing: 0.8,
   },
   body: {
     flex: 1,

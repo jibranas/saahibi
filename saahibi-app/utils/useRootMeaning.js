@@ -12,8 +12,13 @@ function cleanGloss(text) {
     .trim();
 }
 
-/** "to know, world": the leading meanings of the root's most used form. */
+/**
+ * "to know, world": the root's consolidated summary when one has been
+ * generated, else the leading meanings of its most used form.
+ */
 export function shortMeaning(data) {
+  const summary = String(data?.summary?.short ?? '').trim();
+  if (summary) return summary;
   const forms = Array.isArray(data?.forms) ? data.forms : [];
   const top = [...forms]
     .filter((f) => (f?.meanings ?? []).length > 0)

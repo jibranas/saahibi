@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, FONTS } from '../theme';
+import { COLORS, FONTS, TEXT } from '../theme';
 
 /**
  * Main name + technical line (Arabic · English), matching chapter cards.
@@ -64,18 +64,18 @@ export default function CurriculumTitle({
 
 const styles = StyleSheet.create({
   main: {
+    ...TEXT.title,
     color: COLORS.textPrimary,
     fontSize: 26,
-    fontWeight: '800',
     marginTop: 2,
   },
   mainCard: {
-    fontSize: 22,
+    fontSize: 24,
+    lineHeight: 28,
     marginTop: 10,
   },
   mainCompact: {
     fontSize: 16,
-    fontWeight: '700',
     lineHeight: 22,
     marginTop: 0,
   },

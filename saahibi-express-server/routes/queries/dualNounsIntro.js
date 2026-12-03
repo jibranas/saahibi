@@ -15,29 +15,33 @@ function wordKeyStr(record) {
   return `${record.SurahId}-${record.AyahNo}-${record.WordNo}`;
 }
 
-/** Words without ال — either as a prefix segment or as the previous word (ٱلْ). */
-function collectDefiniteWordKeys(records) {
-  const definite = new Set();
-  const alArticleWords = new Set();
+function isArticleSegment(record) {
+  return (
+    record.LemmaBw === 'Al' || record.TextBw === '{lo' || record.TextBw === 'Al'
+  );
+}
 
+/**
+ * Words carrying ال — either as a prefix segment, or as a standalone ٱلْ word
+ * right before them. A word that merely starts with ال (ٱلْوَصِيَّةِ) does not
+ * make the next word definite.
+ */
+function collectDefiniteWordKeys(records) {
+  const segmentsByWord = new Map();
   for (const record of records) {
     const key = wordKeyStr(record);
-    const prefix = String(record.PrefixType || '');
-    if (prefix.includes('DET')) {
-      definite.add(key);
-      if (
-        record.LemmaBw === 'Al' ||
-        record.TextBw === '{lo' ||
-        record.TextBw === 'Al'
-      ) {
-        alArticleWords.add(key);
-      }
-    }
+    if (!segmentsByWord.has(key)) segmentsByWord.set(key, []);
+    segmentsByWord.get(key).push(record);
   }
 
-  for (const key of alArticleWords) {
-    const [s, a, w] = key.split('-').map(Number);
-    definite.add(`${s}-${a}-${w + 1}`);
+  const definite = new Set();
+  for (const [key, segments] of segmentsByWord) {
+    if (!segments.some((s) => String(s.PrefixType || '').includes('DET'))) continue;
+    definite.add(key);
+    if (segments.every(isArticleSegment)) {
+      const [s, a, w] = key.split('-').map(Number);
+      definite.add(`${s}-${a}-${w + 1}`);
+    }
   }
 
   return definite;
@@ -47,16 +51,8 @@ function isOpenState(state) {
   return state === 'INDEF' || state === '' || state == null;
 }
 
-/** Derive dual marfu (ـَانِ) from an oblique (ـَيْنِ) surface form. */
-function obliqueToNomArabic(text) {
-  if (!text) return null;
-  const replaced = String(text).replace(/يْنِ\u0616?$/u, 'انِ');
-  if (replaced !== text) return replaced;
-  const alt = String(text).replace(/يْنِ$/u, 'َانِ');
-  return alt !== text ? alt : null;
-}
-
-function attestedExample(instance) {
+/** `attestedCases` is how many of NOM/ACC/GEN the word's lemma has in the Quran. */
+function attestedExample(instance, attestedCases) {
   return {
     surahId: instance.surahId,
     ayahNo: instance.ayahNo,
@@ -67,21 +63,7 @@ function attestedExample(instance) {
     lemmaArabic: instance.lemmaArabic,
     gender: instance.gender ?? null,
     occurrenceMatch: 'exact',
-  };
-}
-
-function syntheticExample({ caseType, text, lemma, lemmaArabic, gender }) {
-  return {
-    surahId: null,
-    ayahNo: null,
-    words: [{ text }],
-    case: caseType,
-    text,
-    lemma,
-    lemmaArabic,
-    gender: gender ?? null,
-    occurrenceMatch: 'no-quran',
-    noQuranExample: true,
+    attestedCases,
   };
 }
 
@@ -148,58 +130,14 @@ function buildDualNounsIntroExamples(records) {
     })
     .map(([lemma]) => lemma);
 
+  // Only Quran-attested forms: a state the Quran lacks for a word is skipped.
   return rankedLemmas.flatMap((lemma) => {
     const wordInstances = wordExamples.get(lemma);
-    const byCase = {
-      NOM: wordInstances.find((w) => w.nominalCase === 'NOM') || null,
-      ACC: wordInstances.find((w) => w.nominalCase === 'ACC') || null,
-      GEN: wordInstances.find((w) => w.nominalCase === 'GEN') || null,
-    };
-    const sibling =
-      byCase.NOM || byCase.ACC || byCase.GEN || wordInstances[0] || null;
-    const obliqueText = byCase.ACC?.text || byCase.GEN?.text || null;
-    const lemmaArabic = sibling?.lemmaArabic || lemma;
-    const gender = sibling?.gender ?? null;
-
-    const slots = [];
-
-    for (const caseType of ['NOM', 'ACC', 'GEN']) {
-      if (byCase[caseType]) {
-        slots.push(attestedExample(byCase[caseType]));
-        continue;
-      }
-
-      if (caseType === 'NOM') {
-        const derived = obliqueToNomArabic(obliqueText);
-        if (derived) {
-          slots.push(
-            syntheticExample({
-              caseType: 'NOM',
-              text: derived,
-              lemma,
-              lemmaArabic,
-              gender,
-            })
-          );
-        }
-        continue;
-      }
-
-      // Missing ACC or GEN: reuse the sibling oblique surface, never its ayah.
-      if (obliqueText) {
-        slots.push(
-          syntheticExample({
-            caseType,
-            text: obliqueText,
-            lemma,
-            lemmaArabic,
-            gender,
-          })
-        );
-      }
-    }
-
-    return slots;
+    const attestedCases = wordCases.get(lemma).size;
+    return ['NOM', 'ACC', 'GEN']
+      .map((caseType) => wordInstances.find((w) => w.nominalCase === caseType))
+      .filter(Boolean)
+      .map((instance) => attestedExample(instance, attestedCases));
   });
 }
 
@@ -233,19 +171,13 @@ router.get('/', async (req, res, next) => {
     const examples = buildDualNounsIntroExamples(records);
     const limited = examples.slice(0, limit);
 
-    const wordRefs = limited
-      .filter((ex) => !ex.noQuranExample && ex.surahId != null && ex.ayahNo != null)
-      .map((ex) => ({
-        surahId: ex.surahId,
-        ayahNo: ex.ayahNo,
-        wordNo: ex.words?.[0]?.wordNo,
-      }));
+    const wordRefs = limited.map((ex) => ({
+      surahId: ex.surahId,
+      ayahNo: ex.ayahNo,
+      wordNo: ex.words?.[0]?.wordNo,
+    }));
     const translationMap = await fetchTranslationsForWords(wordRefs);
     for (const ex of limited) {
-      if (ex.noQuranExample) {
-        ex.translations = null;
-        continue;
-      }
       const wn = ex.words?.[0]?.wordNo;
       ex.translations =
         translationMap.get(wordKey(ex.surahId, ex.ayahNo, wn)) || null;

@@ -1,11 +1,12 @@
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import CheatSheetPaper from '../components/CheatSheetPaper';
-import { COLORS } from '../theme';
+import { COLORS, RADII, TEXT } from '../theme';
+import Tap from '../components/Tap';
 
 function SheetThumbnail({ sheet, onPress }) {
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       style={({ pressed }) => [
         styles.thumbWrap,
@@ -22,7 +23,7 @@ function SheetThumbnail({ sheet, onPress }) {
       <Text style={styles.thumbTitle} numberOfLines={2}>
         {sheet.title}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -31,15 +32,15 @@ export default function CheatSheetsScreen({ sheets = [], onBack, onOpenSheet }) 
     <View style={styles.root}>
       <View style={styles.header}>
         {onBack ? (
-          <Pressable
+          <Tap
             onPress={onBack}
             hitSlop={8}
-            style={({ pressed }) => pressed && styles.backPressed}
+            style={styles.backButton}
             accessibilityRole="button"
             accessibilityLabel="Back"
           >
             <Text style={styles.back}>← Back</Text>
-          </Pressable>
+          </Tap>
         ) : (
           <View style={styles.backSpacer} />
         )}
@@ -76,14 +77,21 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     paddingRight: 108,
   },
-  back: {
-    color: COLORS.primary,
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 8,
+  backButton: {
+    alignSelf: 'flex-start',
+    marginBottom: 10,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.glass,
+    borderWidth: 1,
+    borderColor: COLORS.glassBorder,
   },
-  backPressed: {
-    opacity: 0.65,
+  back: {
+    ...TEXT.kicker,
+    color: COLORS.textPrimary,
+    fontSize: 14,
+    letterSpacing: 0.6,
   },
   backSpacer: {
     height: 0,
@@ -92,15 +100,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   brand: {
-    color: COLORS.primary,
-    fontSize: 36,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    ...TEXT.display,
+    color: COLORS.textPrimary,
+    fontSize: 48,
+    lineHeight: 50,
   },
   tag: {
     color: COLORS.textSecondary,
     fontSize: 14,
-    marginTop: 6,
+    marginTop: 4,
   },
   list: {
     paddingHorizontal: 20,
@@ -112,7 +120,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   thumbPressed: {
-    opacity: 0.9,
   },
   page: {
     width: 210,

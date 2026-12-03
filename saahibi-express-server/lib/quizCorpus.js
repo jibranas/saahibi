@@ -57,10 +57,11 @@ function refsOf(example, pattern) {
   return null;
 }
 
-async function fetchLessonPayload(ruleKey, { baseUrl } = {}) {
+async function fetchLessonPayload(ruleKey, { baseUrl, allRoots = false } = {}) {
   const endpoint = getRuleEndpoint(ruleKey);
   if (!endpoint) throw new Error(`Unknown rule: ${ruleKey}`);
   const url = new URL(endpoint, baseUrl ?? serverBaseUrl());
+  if (allRoots) url.searchParams.set('allRoots', '1');
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Lesson ${ruleKey} failed (${res.status})`);
   return res.json();
@@ -127,13 +128,20 @@ export async function fetchRulePool(ruleKey, { baseUrl } = {}) {
   if (!rule || rule.status !== 'available' || !rule.endpoint) return [];
 
   const payload = await fetchLessonPayload(ruleKey, { baseUrl });
-  const sections = [
+  return resolveCards(rawCardsOf(cappedSections(payload)));
+}
+
+function cappedSections(payload) {
+  return [
     ['lesson', payload?.examples ?? [], payload?.patterns ?? []],
     ['reserve', payload?.reserve ?? [], payload?.reservePatterns ?? []],
   ];
+}
 
+/** Unresolved cards from `[pool, examples, patterns]` sections, one per phraseRef. */
+function rawCardsOf(sections, skip = new Set()) {
   const raw = [];
-  const seen = new Set();
+  const seen = new Set(skip);
   for (const [pool, examples, patterns] of sections) {
     const length = Math.max(examples.length, patterns.length);
     for (let i = 0; i < length; i += 1) {
@@ -160,7 +168,45 @@ export async function fetchRulePool(ruleKey, { baseUrl } = {}) {
       });
     }
   }
-  return resolveCards(raw);
+  return raw;
+}
+
+const EXTRAS_TTL_MS = 60 * 60 * 1000;
+const extrasCache = new Map();
+
+/**
+ * The lesson query's matches past the root cap (`?allRoots=1`): Quran words
+ * that fit the lesson but are neither shown nor in its reserve. Unresolved
+ * (a full query can be thousands of words) but with `root` and `lemma` from
+ * the morphology, so callers can pick before resolving. Particle cards are
+ * left out. Cached per lesson for an hour.
+ */
+export function fetchRuleExtras(ruleKey, { baseUrl } = {}) {
+  const hit = extrasCache.get(ruleKey);
+  if (hit && Date.now() - hit.at < EXTRAS_TTL_MS) return hit.promise;
+  const promise = (async () => {
+    const rule = getRuleByKey(ruleKey);
+    if (!rule || rule.status !== 'available' || !rule.endpoint) return [];
+    const [capped, all] = await Promise.all([
+      fetchLessonPayload(ruleKey, { baseUrl }),
+      fetchLessonPayload(ruleKey, { baseUrl, allRoots: true }),
+    ]);
+    await ensureMorphologyStore();
+    const taken = new Set(rawCardsOf(cappedSections(capped)).map((c) => c.phraseRef));
+    const extras = rawCardsOf([['extra', all?.examples ?? [], all?.patterns ?? []]], taken);
+    return extras
+      .filter((card) => !card.particle)
+      .map((card) => {
+        const grammar = card.refs
+          .map((r) => grammarFor(r.surahId, r.ayahNo, r.wordNo))
+          .find((g) => g?.root);
+        return { ...card, root: grammar?.root ?? null, lemma: grammar?.lemma ?? null };
+      })
+      .filter((card) => card.root);
+  })();
+  extrasCache.set(ruleKey, { at: Date.now(), promise });
+  promise.catch(() => extrasCache.delete(ruleKey));
+  return promise;
 }
 
 /** The ayah's Arabic. */

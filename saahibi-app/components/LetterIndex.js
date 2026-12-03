@@ -135,8 +135,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   stripTouching: {
-    backgroundColor: COLORS.rootSoft,
-    borderColor: COLORS.rootSoft,
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primarySoft,
   },
   slot: {
     flex: 1,
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   },
   letter: {
     fontFamily: FONTS.arabic,
-    color: COLORS.root,
+    color: COLORS.primary,
     fontSize: 12,
     lineHeight: 16,
     includeFontPadding: false,
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     width: BUBBLE_SIZE,
     height: BUBBLE_SIZE,
     borderRadius: BUBBLE_SIZE / 2,
-    backgroundColor: COLORS.root,
+    backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: COLORS.shadow,
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
   },
   bubbleText: {
     fontFamily: FONTS.arabic,
-    color: COLORS.onRoot,
+    color: COLORS.onPrimary,
     fontSize: 28,
     lineHeight: 50,
   },

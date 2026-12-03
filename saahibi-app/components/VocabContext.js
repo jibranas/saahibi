@@ -15,7 +15,7 @@ import { loadVocabIntroSeen, saveVocabIntroSeen } from '../utils/vocabIntro';
 
 const SAVE_DELAY_MS = 500;
 // Lets the landing bounce and "+1" play before the callout covers them.
-const INTRO_DELAY_MS = 450;
+const INTRO_DELAY_MS = 250;
 const FLIGHT_STAGGER_MS = 120;
 
 const VocabContext = createContext(null);
@@ -99,15 +99,17 @@ export function VocabProvider({ children }) {
 
   /**
    * `words`: `[{ text, grammar, gloss, surahId, ayahNo, wordNo }]`.
-   * Returns the entries that were new to the learner.
+   * Returns `{ added, previous }`: the entries that were new to the learner,
+   * and the whole vocab as it was before this card.
    */
   const recordCard = useCallback(
     (words, { ruleKey } = {}) => {
       if (!entriesRef.current || !Array.isArray(words) || words.length === 0) {
-        return [];
+        return { added: [], previous: entriesRef.current };
       }
+      const previous = entriesRef.current;
       const { entries: next, added } = mergeCardWords(
-        entriesRef.current,
+        previous,
         words,
         { ruleKey }
       );
@@ -129,7 +131,7 @@ export function VocabProvider({ children }) {
           total: Object.keys(next).length,
         });
       }
-      return added;
+      return { added, previous };
     },
     [scheduleSave, posthog]
   );
@@ -246,8 +248,9 @@ export function VocabProvider({ children }) {
       sessionKeys,
       flights,
       intro,
+      reduceMotion,
     }),
-    [entries, loaded, flights, sessionKeys, pending, intro]
+    [entries, loaded, flights, sessionKeys, pending, intro, reduceMotion]
   );
 
   return (

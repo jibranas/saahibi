@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 
-import { COLORS, FONTS, RADII } from '../theme';
+import { COLORS, FONTS, RADII, TEXT } from '../theme';
 import { forArabicDisplay } from '../utils/arabicDisplay';
 import {
   joinRunsForShaping,
@@ -16,8 +16,8 @@ import {
   widenMarkOnlyRuns,
 } from '../utils/arabicSegments';
 
-const FADE_DURATION = 900;
-const HOLD_DURATION = 500;
+const FADE_DURATION = 300;
+const HOLD_DURATION = 250;
 
 function resolvePatterns(intro, patternless) {
   if (patternless) return [];
@@ -355,7 +355,6 @@ const styles = StyleSheet.create({
     top: '100%',
     marginTop: -6,
     zIndex: 21,
-    elevation: 8,
     backgroundColor: COLORS.surface,
     borderRadius: RADII.lg,
     borderWidth: 1.5,
@@ -363,10 +362,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 12,
     paddingBottom: 14,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
   },
   header: {
     flexDirection: 'row',
@@ -375,12 +370,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   kicker: {
+    ...TEXT.kicker,
     flex: 1,
     color: COLORS.accent,
-    fontSize: 9,
-    fontWeight: '800',
+    fontSize: 11,
     letterSpacing: 1,
-    textTransform: 'uppercase',
   },
   actions: {
     flexDirection: 'row',
@@ -411,11 +405,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   patternLabel: {
+    ...TEXT.kicker,
     color: COLORS.accent,
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 12,
     letterSpacing: 1,
-    textTransform: 'uppercase',
     textAlign: 'center',
     marginBottom: 2,
   },

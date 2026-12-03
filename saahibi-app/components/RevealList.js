@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
-import { COLORS, RADII } from '../theme';
+import { COLORS, RADII, TEXT } from '../theme';
+import Tap from './Tap';
 import CheatSheetsButton from './CheatSheetsButton';
 import VocabButton from './VocabButton';
 
@@ -219,7 +219,7 @@ export default function RevealList({
         <View style={styles.footerRow}>
           <View style={styles.footerMain}>
             {hasMore || continueDisabled ? (
-              <Pressable
+              <Tap
                 onPress={onContinue}
                 disabled={continueDisabled}
                 accessibilityState={{ disabled: continueDisabled }}
@@ -235,7 +235,7 @@ export default function RevealList({
                 <Text style={styles.buttonCount}>
                   {countLabel ?? `${visibleCount} / ${total}`}
                 </Text>
-              </Pressable>
+              </Tap>
             ) : total > 0 ? (
               <View style={styles.doneBox}>
                 <Text style={styles.doneLabel}>{doneLabel}</Text>
@@ -254,7 +254,7 @@ export default function RevealList({
         </View>
 
         {onNextLesson ? (
-          <Pressable
+          <Tap
             onPress={onNextLesson}
             style={({ pressed }) => [
               styles.nextLessonButton,
@@ -262,7 +262,7 @@ export default function RevealList({
             ]}
           >
             <Text style={styles.nextLessonLabel}>{nextLessonLabel}</Text>
-          </Pressable>
+          </Tap>
         ) : null}
 
         {note ? <Text style={styles.note}>{note}</Text> : null}
@@ -311,30 +311,21 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surfaceDeep,
     paddingVertical: 14,
     paddingHorizontal: 16,
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
   },
   buttonDisabled: {
     opacity: 0.5,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   buttonPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.98 }],
   },
   buttonLabel: {
+    ...TEXT.kicker,
     color: COLORS.onPrimary,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 18,
     letterSpacing: 0.4,
   },
   buttonCount: {
@@ -366,22 +357,20 @@ const styles = StyleSheet.create({
   nextLessonButton: {
     paddingVertical: 13,
     paddingHorizontal: 28,
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
     borderWidth: 1.5,
     borderColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.primary,
   },
   nextLessonButtonPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.98 }],
   },
   nextLessonLabel: {
-    color: COLORS.primary,
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    ...TEXT.kicker,
+    color: COLORS.onPrimary,
+    fontSize: 17,
+    letterSpacing: 0.8,
   },
   note: {
     textAlign: 'center',

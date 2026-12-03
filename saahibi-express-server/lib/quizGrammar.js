@@ -140,14 +140,21 @@ export function definitenessHint(word) {
   return state ? DEFINITENESS_HINT[state] : null;
 }
 
+const NUMBER_NAME = { 1: 'singular', 2: 'dual', 3: 'plural' };
+const GENDER_NAME = { 1: 'masculine', 2: 'feminine' };
+
 export function describeGrammar(grammar) {
   if (!grammar) return 'unknown';
   const parts = [];
   if (grammar.partOfSpeech) parts.push(`pos=${grammar.partOfSpeech}`);
   if (grammar.nominalCase) parts.push(`case=${grammar.nominalCase}`);
   if (grammar.nominalState) parts.push(`state=${grammar.nominalState}`);
-  if (grammar.number) parts.push(`number=${grammar.number}`);
-  if (grammar.gender) parts.push(`gender=${grammar.gender}`);
+  if (grammar.partOfSpeech === 'N' && grammar.number !== 2 && grammar.number !== 3) {
+    parts.push('number=singular');
+  } else if (grammar.number) {
+    parts.push(`number=${NUMBER_NAME[grammar.number] ?? grammar.number}`);
+  }
+  if (grammar.gender) parts.push(`gender=${GENDER_NAME[grammar.gender] ?? grammar.gender}`);
   if (grammar.person) parts.push(`person=${grammar.person}`);
   if (grammar.nominalDerivation) parts.push(`derivation=${grammar.nominalDerivation}`);
   if (grammar.prefixes?.length) parts.push(`prefixes=${grammar.prefixes.join('+')}`);

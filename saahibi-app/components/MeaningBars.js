@@ -1,11 +1,13 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { COLORS, FONTS } from '../theme';
 import { formId } from '../utils/formMatch';
 
 const MIN_SHARE = 0.62;
-const FILL_DURATION = 560;
+const FILL_DURATION = 300;
+const PEEL_PAUSE = 150;
+const PEEL_DURATION = 300;
 
 function cleanGloss(text) {
   return String(text ?? '')
@@ -15,19 +17,21 @@ function cleanGloss(text) {
     .trim();
 }
 
-function rowsFromForms(forms, learnedForms, currentForms) {
+function rowsFromForms(forms, learnedForms, currentForms, unlockedForms) {
   return forms
     .map((form) => {
       const id = formId(form);
       const learned = Boolean(learnedForms?.size && learnedForms.has(id));
       const current = Boolean(currentForms?.size && currentForms.has(id));
+      const hidden = !learned && !current;
       return {
         key: `${form.arabic}-${form.transliteration}`,
         arabic: form.arabic ?? '',
-        meaning: (form.meanings ?? []).join(', '),
+        meaning: (form.meanings ?? []).join('; '),
         count: Number(form.count) || 0,
         current,
-        hidden: !learned && !current,
+        hidden,
+        unlocked: !hidden && Boolean(unlockedForms?.size && unlockedForms.has(id)),
       };
     })
     .filter((row) => row.count > 0 && (row.arabic || row.meaning))
@@ -63,7 +67,59 @@ function UnlockTape() {
   );
 }
 
-function Bar({ row, share, progress }) {
+/**
+ * Tape over a just-unlocked form that peels away once its bar has filled and
+ * `ready` is set, so it never peels while scrolled out of view.
+ */
+function PeelingTape({ delay, ready }) {
+  const peel = useRef(new Animated.Value(0)).current;
+  const mountedAt = useRef(Date.now()).current;
+
+  useEffect(() => {
+    if (!ready) return undefined;
+    peel.setValue(0);
+    const anim = Animated.timing(peel, {
+      toValue: 1,
+      duration: PEEL_DURATION,
+      delay: Math.max(PEEL_PAUSE, delay - (Date.now() - mountedAt)),
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [peel, delay, ready, mountedAt]);
+
+  const rotate = peel.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['-2deg', '-28deg'],
+  });
+  const translateX = peel.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 80],
+  });
+  const translateY = peel.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -24],
+  });
+  const opacity = peel.interpolate({
+    inputRange: [0, 0.6, 1],
+    outputRange: [1, 1, 0],
+  });
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.peelTape,
+        { opacity, transform: [{ translateX }, { translateY }, { rotate }] },
+      ]}
+    >
+      <UnlockTape />
+    </Animated.View>
+  );
+}
+
+function Bar({ row, share, progress, peelDelay, peelReady, unlockedRef }) {
   const scaleX = progress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, 1],
@@ -76,15 +132,18 @@ function Bar({ row, share, progress }) {
 
   return (
     <View
+      ref={row.unlocked ? unlockedRef : undefined}
+      collapsable={false}
       style={[
         styles.slot,
         row.current && styles.slotCurrent,
+        row.unlocked && styles.slotUnlocked,
         { width: `${share * 100}%` },
       ]}
       accessibilityLabel={
         row.hidden
           ? `Locked form, unlocks when you learn it, used ${row.count} times in the Quran`
-          : `${row.arabic} ${row.meaning}, used ${row.count} times in the Quran${row.current ? ', this word' : ''}`
+          : `${row.arabic} ${row.meaning}, used ${row.count} times in the Quran${row.unlocked ? ', newly unlocked' : row.current ? ', this word' : ''}`
       }
     >
       <View style={styles.track} />
@@ -111,10 +170,17 @@ function Bar({ row, share, progress }) {
               ) : null}
             </>
           )}
+          {row.unlocked ? (
+            <PeelingTape delay={peelDelay} ready={peelReady} />
+          ) : null}
         </View>
         <View style={styles.countCol}>
           <Text style={styles.count}>{row.count}×</Text>
-          {row.current ? <Text style={styles.current}>this word</Text> : null}
+          {row.unlocked ? (
+            <Text style={styles.unlockedTag}>✦ new</Text>
+          ) : row.current ? (
+            <Text style={styles.current}>this word</Text>
+          ) : null}
         </View>
       </Animated.View>
     </View>
@@ -127,25 +193,35 @@ function Bar({ row, share, progress }) {
  * Only forms in `learnedForms` (ids of forms the learner has collected) or
  * `currentForms` (the forms on the card being looked at) show their Arabic
  * and meaning. Locked forms are covered by tape; the frequency bar and
- * count stay visible.
+ * count stay visible. Forms in `unlockedForms` (just unlocked by this card)
+ * start taped and peel open once their bar fills and `peelReady` is set;
+ * `unlockedRef` receives their bar views so a parent can scroll to them.
  */
-export default function MeaningBars({ forms, cloud, learnedForms, currentForms }) {
+export default function MeaningBars({
+  forms,
+  cloud,
+  learnedForms,
+  currentForms,
+  unlockedForms,
+  peelReady = true,
+  unlockedRef,
+}) {
   const byForm = forms?.length > 0;
   const rows = useMemo(
     () =>
       byForm
-        ? rowsFromForms(forms, learnedForms, currentForms)
+        ? rowsFromForms(forms, learnedForms, currentForms, unlockedForms)
         : rowsFromCloud(cloud),
-    [byForm, forms, cloud, learnedForms, currentForms]
+    [byForm, forms, cloud, learnedForms, currentForms, unlockedForms]
   );
   const progress = useMemo(
     () => rows.map(() => new Animated.Value(0)),
     [rows]
   );
+  const stagger = progress.length > 0 ? Math.min(70, 700 / progress.length) : 0;
 
   useEffect(() => {
     if (progress.length === 0) return undefined;
-    const stagger = Math.min(70, 700 / progress.length);
     const animation = Animated.stagger(
       stagger,
       progress.map((value) =>
@@ -159,7 +235,7 @@ export default function MeaningBars({ forms, cloud, learnedForms, currentForms }
     );
     animation.start();
     return () => animation.stop();
-  }, [progress]);
+  }, [progress, stagger]);
 
   if (rows.length === 0) return null;
 
@@ -178,6 +254,9 @@ export default function MeaningBars({ forms, cloud, learnedForms, currentForms }
           row={row}
           share={visualShare(row.count, maxCount)}
           progress={progress[index]}
+          peelDelay={index * stagger + FILL_DURATION + PEEL_PAUSE}
+          peelReady={peelReady}
+          unlockedRef={unlockedRef}
         />
       ))}
     </View>
@@ -205,6 +284,24 @@ const styles = StyleSheet.create({
   slotCurrent: {
     borderWidth: 2,
     borderColor: COLORS.rootLetters,
+  },
+  slotUnlocked: {
+    borderWidth: 2.5,
+    borderColor: COLORS.accent,
+  },
+  peelTape: {
+    position: 'absolute',
+    top: -4,
+    bottom: -4,
+    left: -8,
+    right: -4,
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+  },
+  unlockedTag: {
+    color: COLORS.accent,
+    fontSize: 11,
+    fontWeight: '900',
   },
   track: {
     ...StyleSheet.absoluteFillObject,
@@ -266,7 +363,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   tapeText: {
-    color: COLORS.textSecondary,
+    color: COLORS.paperInkSecondary,
     fontSize: 12,
     lineHeight: 16,
     fontStyle: 'italic',

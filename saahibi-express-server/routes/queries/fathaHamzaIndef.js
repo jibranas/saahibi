@@ -12,12 +12,22 @@ function buildFathaHamzaIndefExamples(records) {
   const wordExamples = new Map();
   const seenTexts = new Map();
 
-  for (const record of records) {
+  for (let i = 0; i < records.length; i += 1) {
+    const record = records[i];
+    // A following segment of the same word is an attached pronoun
+    // (نِسَآءَ + كُمْ): the card would show only part of the word.
+    const next = records[i + 1];
+    const hasSuffix =
+      next != null &&
+      Number(next.SurahId) === Number(record.SurahId) &&
+      Number(next.AyahNo) === Number(record.AyahNo) &&
+      Number(next.WordNo) === Number(record.WordNo);
     if (
       record.PartOfSpeech === 'N' &&
       Number(record.Person) === 0 &&
       Number(record.Gender) === 2 &&
       Number(record.SegmentNo) === 1 &&
+      !hasSuffix &&
       FATHA_HAMZA_BW_RE.test(String(record.TextBw || ''))
     ) {
       const lemma = record.LemmaBw;

@@ -1,7 +1,9 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, LayoutAnimation, StyleSheet, Text, View } from 'react-native';
 
 import { COLORS, FONTS, RADII } from '../theme';
+import Tap from './Tap';
+import { WEAKNESS_TYPES } from '../utils/progress';
 import { shortMeaning, useRootMeaning } from '../utils/useRootMeaning';
 import { ARABIC_LETTERS, buildGridRows, cleanGloss, learnedFormsOf } from '../utils/vocab';
 import LetterIndex from './LetterIndex';
@@ -16,8 +18,12 @@ const ROW_PAD = 12;
 const TILE_WIDTH = 72;
 const TILE_HEIGHT = 48;
 
+/**
+ * Root letters with no-break spaces: Android measures the Arabic font a hair
+ * narrow and would otherwise wrap the last letter onto a clipped second line.
+ */
 export function spacedRoot(root) {
-  return [...String(root ?? '').replace(/\s/g, '')].join(' ');
+  return [...String(root ?? '').replace(/\s/g, '')].join('\u00A0');
 }
 
 /**
@@ -69,13 +75,12 @@ const RootRow = memo(function RootRow({
     rootProgressLabel(progress),
   ].filter(Boolean);
   const weak = !particle && insight?.status === 'weak';
-  const reason = particle ? null : insight?.line ?? null;
 
   return (
-    <Pressable
+    <Tap
       onPress={() => onPress(group.key)}
       accessibilityRole="button"
-      accessibilityLabel={`${particle ? group.title : `Root ${group.root}`}, ${meaning ?? ''}, ${reason ? `${reason}, ` : ''}${rootProgressLabel(progress, { suffix: ' learned' })}`}
+      accessibilityLabel={`${particle ? group.title : `Root ${group.root}`}, ${meaning ?? ''}, ${weak ? 'needs practice, ' : ''}${rootProgressLabel(progress, { suffix: ' learned' })}`}
       style={({ pressed }) => [
         styles.row,
         isFirst && styles.rowFirst,
@@ -93,14 +98,6 @@ const RootRow = memo(function RootRow({
           {particle ? group.title : meaning ?? 'Meaning coming soon'}
         </Text>
         <Text style={styles.details} numberOfLines={1}>
-          {reason ? (
-            <Text
-              style={[styles.reason, weak && styles.reasonWeak]}
-            >
-              {reason}
-              {'  ·  '}
-            </Text>
-          ) : null}
           {details.join('  ·  ')}
         </Text>
       </View>
@@ -125,7 +122,7 @@ const RootRow = memo(function RootRow({
         </Text>
         {isNew ? <View style={styles.newDot} /> : null}
       </View>
-    </Pressable>
+    </Tap>
   );
 });
 
@@ -154,16 +151,22 @@ export default function VocabRootGrid({
   onOpenGroup,
   mastery,
   insights,
-  onPractice,
+  filter,
+  onFilterChange,
+  onOpenLesson,
 }) {
   const listRef = useRef(null);
   const [headerHeight, setHeaderHeight] = useState(0);
-  const [filter, setFilter] = useState('all');
 
   const counts = useMemo(() => {
-    const out = { all: groups.length, weak: 0 };
+    const out = { all: groups.length, weak: 0, meaning: 0, form: 0, rule: 0 };
     for (const g of groups) {
-      if (g.root && insights?.[g.root]?.status === 'weak') out.weak += 1;
+      const insight = g.root ? insights?.[g.root] : null;
+      if (insight?.status !== 'weak') continue;
+      out.weak += 1;
+      for (const type of WEAKNESS_TYPES) {
+        if (insight.categories?.has(type)) out[type] += 1;
+      }
     }
     return out;
   }, [groups, insights]);
@@ -172,14 +175,20 @@ export default function VocabRootGrid({
     () =>
       filter === 'all'
         ? groups
-        : groups.filter((g) => g.root && insights?.[g.root]?.status === filter),
+        : WEAKNESS_TYPES.includes(filter)
+          ? groups.filter((g) => g.root && insights?.[g.root]?.categories?.has(filter))
+          : groups.filter((g) => g.root && insights?.[g.root]?.status === filter),
     [groups, insights, filter]
   );
 
   const onFilter = useCallback((next) => {
-    setFilter((current) => (current === next && next !== 'all' ? 'all' : next));
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    onFilterChange((current) => {
+      if (current !== next || next === 'all') return next;
+      return WEAKNESS_TYPES.includes(next) ? 'weak' : 'all';
+    });
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, []);
+  }, [onFilterChange]);
 
   const { rows, letterOffsets } = useMemo(
     () =>
@@ -259,7 +268,7 @@ export default function VocabRootGrid({
         keyExtractor={(item) => item.key}
         renderItem={renderItem}
         getItemLayout={getItemLayout}
-        extraData={[sessionKeys, insights]}
+        extraData={[sessionKeys, insights, filter]}
         ListEmptyComponent={<MasteryFilterEmpty filter={filter} />}
         ListHeaderComponent={
           <View
@@ -271,7 +280,7 @@ export default function VocabRootGrid({
               counts={counts}
               filter={filter}
               onFilter={onFilter}
-              onPractice={onPractice}
+              onOpenLesson={onOpenLesson}
             />
           </View>
         }
@@ -317,13 +326,13 @@ const styles = StyleSheet.create({
     height: 30,
     paddingHorizontal: 6,
     borderRadius: 15,
-    backgroundColor: COLORS.rootSoft,
+    backgroundColor: COLORS.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
   letterBadgeText: {
     fontFamily: FONTS.arabic,
-    color: COLORS.root,
+    color: COLORS.primary,
     fontSize: 17,
     lineHeight: 30,
     includeFontPadding: false,
@@ -429,14 +438,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accent,
     borderWidth: 2,
     borderColor: COLORS.surface,
-  },
-  reason: {
-    color: COLORS.textSecondary,
-    fontStyle: 'normal',
-  },
-  reasonWeak: {
-    color: COLORS.weak,
-    fontWeight: '700',
   },
   tileWeak: {
     backgroundColor: COLORS.weakSoft,

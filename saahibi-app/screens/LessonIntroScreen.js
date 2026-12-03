@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import {
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,7 +9,8 @@ import {
 
 import { getLessonIntro } from '../data/rules';
 import { getLessonNumber } from '../data/chapters';
-import { COLORS, FONTS, RADII } from '../theme';
+import { COLORS, FONTS, RADII, TEXT } from '../theme';
+import Tap from '../components/Tap';
 import { forArabicDisplay } from '../utils/arabicDisplay';
 import {
   joinRunsForShaping,
@@ -189,7 +189,7 @@ export default function LessonIntroScreen({
       </ScrollView>
 
       <View style={styles.footer}>
-        <Pressable
+        <Tap
           onPress={onStartLesson}
           accessibilityRole="button"
           style={({ pressed }) => [
@@ -198,7 +198,7 @@ export default function LessonIntroScreen({
           ]}
         >
           <Text style={styles.startButtonText}>Examples →</Text>
-        </Pressable>
+        </Tap>
         {onCheatSheets ? (
           <View style={styles.footerSide}>
             <CheatSheetsButton onPress={onCheatSheets} />
@@ -224,11 +224,10 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   kicker: {
+    ...TEXT.kicker,
     color: COLORS.accent,
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 13,
     letterSpacing: 1.4,
-    textTransform: 'uppercase',
     marginBottom: 8,
   },
   titleBlock: {
@@ -249,11 +248,10 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   ayahLabel: {
+    ...TEXT.kicker,
     color: COLORS.accent,
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 13,
     letterSpacing: 1,
-    textTransform: 'uppercase',
     textAlign: 'center',
     marginBottom: 12,
   },
@@ -308,24 +306,17 @@ const styles = StyleSheet.create({
   startButton: {
     flex: 1,
     backgroundColor: COLORS.surfaceDeep,
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
     paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
   },
   startButtonPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.99 }],
   },
   startButtonText: {
+    ...TEXT.kicker,
     color: COLORS.onPrimary,
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 18,
     letterSpacing: 0.6,
   },
 });

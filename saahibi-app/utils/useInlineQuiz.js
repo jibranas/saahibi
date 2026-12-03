@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePostHog } from 'posthog-react-native';
 
 import { useProgress, useProgressActions } from '../components/ProgressContext';
-import { useVocab } from '../components/VocabContext';
 import {
   answerQuiz,
   createQuizState,
@@ -18,55 +17,6 @@ import { fxCorrect, fxMiss, fxUnlock } from './quizFx';
 
 const POLL_MS = 20000;
 const MAX_POLLS = 12;
-
-/** Most Vocab roots sent with a lesson fetch (newest first). */
-const MAX_KNOWN_ROOTS = 300;
-
-function compactRoot(root) {
-  const compact = String(root ?? '').replace(/\s/g, '');
-  return compact || null;
-}
-
-/** The learner's Vocab roots, most recently seen first. */
-function vocabRoots(entries) {
-  const sorted = Object.values(entries ?? {}).sort(
-    (a, b) => (b.lastSeenAt ?? 0) - (a.lastSeenAt ?? 0)
-  );
-  const roots = [...new Set(sorted.map((e) => compactRoot(e.root)).filter(Boolean))];
-  return roots.slice(0, MAX_KNOWN_ROOTS);
-}
-
-/**
- * Earlier-lesson words, made ready for this learner. A word is dropped when
- * its card was already seen or its lemma is already in Vocab (not a new
- * form), unless it is already part of this lesson. The rest gain `partner`,
- * the most recent Vocab word of the same root and a different lemma.
- */
-function prepareEarlier(items, seen, vocab, stream) {
-  const inStream = new Set((stream ?? []).map((e) => e.ref));
-  const vocabEntries = Object.values(vocab ?? {}).sort(
-    (a, b) => (b.lastSeenAt ?? 0) - (a.lastSeenAt ?? 0)
-  );
-  const vocabLemmas = new Set(vocabEntries.map((e) => e.lemma).filter(Boolean));
-  const out = {};
-  for (const [ref, item] of Object.entries(items)) {
-    if (item.pool !== 'earlier') {
-      out[ref] = item;
-      continue;
-    }
-    const lemma = item.card?.lemma ?? null;
-    const fresh = !seen?.[ref] && !(lemma && vocabLemmas.has(lemma));
-    if (!fresh && !inStream.has(ref)) continue;
-    const root = compactRoot(item.root);
-    const match =
-      root &&
-      vocabEntries.find((e) => compactRoot(e.root) === root && e.lemma && e.lemma !== lemma);
-    out[ref] = match
-      ? { ...item, partner: { text: match.text, gloss: match.gloss ?? null, lemma: match.lemma } }
-      : item;
-  }
-  return out;
-}
 
 /**
  * Drives one lesson's inline quiz: loads its items, keeps the card-and-quiz
@@ -90,23 +40,26 @@ export function useInlineQuiz({ ruleKey, cards, reserveCards }) {
   const initialRef = useRef(null);
   const stateRef = useRef(null);
   stateRef.current = state;
-  const progressRef = useRef(progress);
-  progressRef.current = progress;
-  const { entries: vocabEntries, loaded: vocabLoaded } = useVocab();
-  const vocabRef = useRef(vocabEntries);
-  vocabRef.current = vocabEntries;
 
   // Start (or restore) once the lesson's cards are known.
   useEffect(() => {
     if (state || cards.length === 0) return;
-    const restored = restoreQuizState(saved?.quiz, cards, reserveCards, saved?.revealed ?? 1);
+    const restored = restoreQuizState(
+      saved?.quiz,
+      cards,
+      reserveCards,
+      saved?.revealed ?? 1,
+      saved?.index ?? 0
+    );
     if (restored) {
-      initialRef.current = {
-        index: saved?.index ?? 0,
-        revealed: Math.min(saved?.revealed ?? 1, restored.stream.length),
-      };
-      setState(restored);
-      setRevealed(initialRef.current.revealed);
+      initialRef.current = { index: restored.index, revealed: restored.revealed };
+      // The restored position is saved on mount, so the stream it counts
+      // against must be saved too.
+      if (restored.state.stream.length !== saved.quiz.stream.length) {
+        saveLessonQuiz(ruleKey, restored.state);
+      }
+      setState(restored.state);
+      setRevealed(restored.revealed);
     } else {
       initialRef.current = { index: 0, revealed: 1 };
       const fresh = createQuizState(cards);
@@ -118,30 +71,16 @@ export function useInlineQuiz({ ruleKey, cards, reserveCards }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cards, state]);
 
-  // Load items, polling while the server is still generating them. Waits for
-  // Vocab so earlier-lesson words can be matched to roots the learner knows.
+  // Load items, polling while the server is still generating them.
   useEffect(() => {
-    if (!vocabLoaded) return undefined;
     let cancelled = false;
     let polls = 0;
     let timer = null;
-    // Read once per lesson: finishing this lesson mid-way shouldn't refetch.
-    const doneRules = Object.entries(progress.lessons)
-      .filter(([key, entry]) => key !== ruleKey && entry?.completedAt)
-      .map(([key]) => key);
-    const roots = vocabRoots(vocabRef.current);
     const load = () => {
-      fetchLessonQuiz(ruleKey, doneRules, roots)
+      fetchLessonQuiz(ruleKey)
         .then((data) => {
           if (cancelled) return;
-          setItems(
-            prepareEarlier(
-              data.items ?? {},
-              progressRef.current.seen,
-              vocabRef.current,
-              stateRef.current?.stream
-            )
-          );
+          setItems(data.items ?? {});
           setItemsError(null);
           if (data.pending && polls < MAX_POLLS) {
             polls += 1;
@@ -162,8 +101,7 @@ export function useInlineQuiz({ ruleKey, cards, reserveCards }) {
       cancelled = true;
       clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ruleKey, vocabLoaded]);
+  }, [ruleKey]);
 
   const commit = useCallback(
     (next) => {
@@ -207,7 +145,6 @@ export function useInlineQuiz({ ruleKey, cards, reserveCards }) {
         quizzes: quizzes.length,
         misses: quizzes.filter((e) => e.answered && !e.answered.correct).length,
         reserve_cards: finished.stream.filter((e) => e.reserve).length,
-        earlier_words: finished.stream.filter((e) => e.kind === 'card' && e.earlier).length,
       });
     }
   }, [state, items, revealed, commit, completeLesson, ruleKey, posthog]);
@@ -237,6 +174,7 @@ export function useInlineQuiz({ ruleKey, cards, reserveCards }) {
           chosen: entry.options[chosen],
           correctText: entry.options[entry.correctIndex],
           word: entry.arabic,
+          lessonKey: ruleKey,
         },
         correct
       );
@@ -246,9 +184,6 @@ export function useInlineQuiz({ ruleKey, cards, reserveCards }) {
         type: entry.type,
         correct,
         follow_up: Boolean(entry.followUp),
-        review: Boolean(entry.review),
-        earlier_word: Boolean(entry.earlier),
-        from_rule: entry.fromRule ?? null,
         dimension: entry.rule?.dimension ?? null,
       });
       commit(answerQuiz(current, items, reserveCards, index, chosen, revealed));
@@ -269,7 +204,6 @@ export function useInlineQuiz({ ruleKey, cards, reserveCards }) {
     itemsError,
     required,
     pendingTypes: state?.pendingTypes ?? [],
-    pendingReviews: state?.pendingReviews ?? [],
     onProgress,
     answer,
     complete,

@@ -13,25 +13,17 @@ async function readJson(res) {
 /**
  * A lesson's quiz items: `{ items: { [phraseRef]: item }, pending }`, covering
  * the shown cards and the reserve. `pending` means more are being generated.
- * `doneRules` (finished lessons) add grammar questions and words from those
- * lessons; `knownRoots` (the learner's Vocab roots) favour words that are
- * new forms of those roots.
  */
-export async function fetchLessonQuiz(ruleKey, doneRules = [], knownRoots = []) {
-  const params = [];
-  if (doneRules.length > 0) params.push(`done=${encodeURIComponent(doneRules.join(','))}`);
-  if (knownRoots.length > 0) params.push(`known=${encodeURIComponent(knownRoots.join(','))}`);
-  const query = params.length > 0 ? `?${params.join('&')}` : '';
-  const res = await fetch(
-    `${getApiBaseUrl()}/api/quiz/lesson/${encodeURIComponent(ruleKey)}${query}`,
-    { cache: 'no-store' }
-  );
+export async function fetchLessonQuiz(ruleKey) {
+  const res = await fetch(`${getApiBaseUrl()}/api/quiz/lesson/${encodeURIComponent(ruleKey)}`, {
+    cache: 'no-store',
+  });
   return readJson(res);
 }
 
 /**
  * One practice sitting: `{ questions: [{ kind, type, item }] }`.
- * `body`: `{ completedRules, knownRoots, weak, seenRefs, recentIds }`.
+ * `body`: `{ completedRules, knownRoots, knownLemmas, weak, seenRefs, recentIds }`.
  */
 export async function fetchPractice(body) {
   const res = await fetch(`${getApiBaseUrl()}/api/quiz/practice`, {

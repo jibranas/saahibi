@@ -20,11 +20,12 @@ import {
   ensurePhraseIndex,
   phraseForWord,
 } from '../lib/phraseForms.js';
+import { ensureMorphologyStore } from '../lib/morphologyStore.js';
 import { docIdForRoot, ensureRootIndex, rootIndexReport } from '../lib/rootIndex.js';
-import { buildFormMeanings } from '../lib/rootMeanings.js';
+import { buildFormMeanings, corpusWordsByRoot } from '../lib/rootMeanings.js';
 import { Morphology } from '../models/Morphology.js';
 import { RootMeaning } from '../models/RootMeaning.js';
-import { bareKey, formId, matchForm } from '../../saahibi-app/utils/formMatch.js';
+import { bareKey, formId, lendMeanings, matchForm } from '../../saahibi-app/utils/formMatch.js';
 
 const STEM_POS = new Set(['N', 'PN', 'ADJ', 'PRON', 'DEM', 'REL', 'V', 'IMPN']);
 
@@ -59,16 +60,20 @@ function candidatesFor(word, rootData) {
   return { spelling: null, found: [] };
 }
 
-/** Root data per corpus root, resolved the way the API resolves it. */
+/** Root data per corpus root, resolved (and meanings lent) the way the API does. */
 async function loadRoots(words) {
-  await ensureRootIndex();
+  await Promise.all([ensureRootIndex(), ensureMorphologyStore()]);
   const docs = await RootMeaning.find({}, { 'root.letters': 1, 'root.forms': 1 }).lean();
   const byId = new Map(docs.map((doc) => [String(doc._id), doc]));
   const byRoot = new Map();
   for (const root of new Set(words.map((w) => w.root))) {
     const doc = byId.get(String(docIdForRoot(root)));
     if (doc) {
-      byRoot.set(root, { letters: doc.root.letters, forms: buildFormMeanings(doc.root.forms) });
+      const forms = lendMeanings(
+        buildFormMeanings(doc.root.forms),
+        corpusWordsByRoot().get(root) ?? []
+      );
+      byRoot.set(root, { letters: doc.root.letters, forms });
     }
   }
   return byRoot;
@@ -174,6 +179,7 @@ async function main() {
       { text: entry.spelling, grammar: entry.word.grammar },
       { forms: entry.found }
     );
+    if (!picked) continue;
     const scoredEqual = entry.found.filter((f) => f !== picked && sameRank(entry, f, picked));
     if (scoredEqual.length > 0) {
       ties.push(
@@ -199,12 +205,50 @@ async function main() {
     failures.push(`ثَمَرَةِ matched ${thamara?.arabic ?? 'nothing'}, expected ثَمَرٌ`);
   }
 
+  // A verb's ـَتْ is the feminine ending, not a ta marbuta.
   const dahikat = matchForm(
     { text: 'ضَحِكَتْ', grammar: { lemma: 'ضَحِكَتْ', partOfSpeech: 'V' } },
     byRoot.get('ضحك')
   );
-  if (dahikat) {
-    failures.push(`ضَحِكَتْ matched ${dahikat.arabic}; a plain ت ending must not strip`);
+  if (dahikat?.arabic !== 'ضَحِكَ') {
+    failures.push(`ضَحِكَتْ matched ${dahikat?.arabic ?? 'nothing'}, expected ضَحِكَ`);
+  }
+
+  // Quran spellings, clitics, plural endings and verb lemmas.
+  const expectForm = (root, text, grammar, arabic) => {
+    const form = matchForm({ text, grammar }, byRoot.get(root));
+    if (form?.arabic?.normalize('NFC') !== arabic.normalize('NFC')) {
+      failures.push(`${text} matched ${form?.arabic ?? 'nothing'}, expected ${arabic}`);
+    }
+  };
+  const noun = (lemma, number) => ({ lemma, partOfSpeech: 'N', number });
+  const verb = (lemma) => ({ lemma, partOfSpeech: 'V' });
+  expectForm('جرم', 'ٱلْمُجْرِمِينَ', noun('مُجْرِم', 3), 'مُجْرِمُون');
+  expectForm('جرم', 'ٱلْمُجْرِمِينَ', noun('مُجْرِم'), 'مُجْرِمُون');
+  expectForm('بين', 'بَيِّنَٰتٍ', noun('بَيِّنَة', 3), 'بَيِّنَاتٌ');
+  expectForm('بين', 'بَيِّنَةٍ', noun('بَيِّنَة', 0), 'بَيِّنَةٌ');
+  expectForm('صلو', 'ٱلصَّلَوٰةَ', noun('صَلَوٰة', 0), 'صَلَاة');
+  expectForm('أمن', 'لِلْمُؤْمِنِينَ', noun('مُؤْمِن', 3), 'مُؤْمِنُون');
+  expectForm('قلب', 'قُلُوبِهِمْ', noun('قَلْب', 3), 'قُلُوب');
+  expectForm('عين', 'عَيْنِىٓ', noun('عَيْن', 0), 'عَيْن');
+  expectForm('ليل', 'ٱلَّيْلِ', noun('لَيْل', 0), 'اللَّيْل');
+  expectForm('قرأ', 'ٱلْقُرْءَانُ', noun('قُرْءان', 0), 'الْقُرْآنُ');
+  expectForm('أمن', 'ءَامَنُوا۟', verb('آمَنَ'), 'آمَنَ');
+  expectForm('علم', 'يَعْلَمُ', verb('عَلِمَ'), 'عَلِمَ');
+  expectForm('حبب', 'يُحِبُّ', verb('أَحْبَبْ'), 'أَحَبَّ');
+  expectForm('طوع', 'يَسْتَطِيعُونَ', verb('اسْتَطاعَ'), 'إِسْتَطَاعَ');
+
+  expectForm('نعم', 'ٱلنَّعَمِ', noun('نَعَم', 0), 'نَعَمٌ');
+
+  const meaningOf = (root, arabic) =>
+    byRoot
+      .get(root)
+      ?.forms.find((f) => f.arabic.normalize('NFC') === arabic.normalize('NFC'))?.meanings ?? [];
+  if (meaningOf('جرم', 'مُجْرِمُون').length === 0) {
+    failures.push('مُجْرِمُون has no meaning; it should borrow مُجْرِم\'s');
+  }
+  if (!meaningOf('نعم', 'أَنْعَامٌ').some((m) => /cattle/i.test(m))) {
+    failures.push(`أَنْعَامٌ meanings ${JSON.stringify(meaningOf('نعم', 'أَنْعَامٌ'))}, expected cattle`);
   }
 
   // 35 with the roots reachable before the root index; more roots can only add.

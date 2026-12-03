@@ -1,30 +1,20 @@
-import {
-  FlatList,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { FlatList, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { CHAPTERS, getLessonsForChapter } from '../data/chapters';
-import { COLORS, RADII } from '../theme';
+import { COLORS, RADII, TEXT } from '../theme';
 import CurriculumTitle from '../components/CurriculumTitle';
 import LockIcon, { DoneIcon } from '../components/LockIcon';
+import Tap from '../components/Tap';
 
 function ChapterCard({ chapter, index, lessonCount, onPress, lock }) {
   const locked = lock ? !lock.unlocked : false;
   return (
-    <Pressable
+    <Tap
       onPress={locked ? undefined : onPress}
       disabled={locked}
       accessibilityState={{ disabled: locked }}
       accessibilityHint={locked ? 'Complete the previous chapter to unlock' : undefined}
-      style={({ pressed }) => [
-        styles.card,
-        locked && styles.cardLocked,
-        pressed && styles.cardPressed,
-      ]}
+      style={[styles.card, locked && styles.cardLocked]}
     >
       <View style={styles.cardTop}>
         <Text style={styles.chapterNo}>Chapter {index + 1}</Text>
@@ -48,7 +38,7 @@ function ChapterCard({ chapter, index, lessonCount, onPress, lock }) {
         </Text>
         {locked ? null : <Text style={styles.arrow}>→</Text>}
       </View>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -59,7 +49,7 @@ function ResumeCard({ resume }) {
       ? Math.min(1, Math.max(0, resume.revealed / resume.total))
       : 0;
   return (
-    <Pressable
+    <Tap
       onPress={resume.onPress}
       accessibilityRole="button"
       accessibilityLabel={
@@ -67,7 +57,7 @@ function ResumeCard({ resume }) {
           ? `Continue ${resume.title}, card ${resume.index + 1} of ${resume.total}`
           : `Up next: ${resume.title}`
       }
-      style={({ pressed }) => [styles.resume, pressed && styles.cardPressed]}
+      style={styles.resume}
     >
       <View style={styles.resumeTop}>
         <Text style={styles.resumeKicker}>
@@ -93,7 +83,7 @@ function ResumeCard({ resume }) {
       ) : (
         <Text style={styles.resumeMeta}>Start the next lesson</Text>
       )}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -152,73 +142,55 @@ const styles = StyleSheet.create({
     paddingRight: 108,
   },
   brand: {
-    color: COLORS.primary,
-    fontSize: 36,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    ...TEXT.display,
+    color: COLORS.textPrimary,
+    fontSize: 48,
+    lineHeight: 50,
   },
   tag: {
     color: COLORS.textSecondary,
     fontSize: 14,
-    marginTop: 6,
+    marginTop: 4,
   },
   listContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingBottom: 24,
-    gap: 16,
+    gap: 12,
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADII.xl,
+    borderRadius: RADII.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: 20,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    padding: 18,
   },
   cardLocked: {
-    opacity: 0.6,
-    backgroundColor: COLORS.surfaceAlt,
-    shadowOpacity: 0,
-    elevation: 0,
+    opacity: 0.5,
   },
   cardTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  cardPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.99 }],
-  },
   chapterNo: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
+    ...TEXT.kicker,
+    color: COLORS.primary,
   },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 16,
+    marginTop: 14,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.border,
   },
   lessonCount: {
-    color: COLORS.primary,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...TEXT.kicker,
+    color: COLORS.textSecondary,
   },
   arrow: {
-    color: COLORS.accent,
+    color: COLORS.primary,
     fontSize: 18,
     fontWeight: '700',
   },
@@ -228,15 +200,12 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   resume: {
-    backgroundColor: COLORS.surfaceDeep,
-    borderRadius: RADII.xl,
-    padding: 20,
+    backgroundColor: COLORS.panelDeep,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.accentSoft,
+    padding: 18,
     gap: 6,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    elevation: 5,
   },
   resumeTop: {
     flexDirection: 'row',
@@ -244,32 +213,28 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   resumeKicker: {
-    color: COLORS.accent,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
+    ...TEXT.kicker,
+    color: COLORS.primary,
   },
   resumeGo: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: COLORS.accent,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   resumeGoText: {
-    color: COLORS.surfaceDeep,
-    fontSize: 16,
+    color: COLORS.onPrimary,
+    fontSize: 17,
     fontWeight: '800',
   },
   resumeTitle: {
-    color: COLORS.onPrimary,
-    fontSize: 20,
-    fontWeight: '700',
+    ...TEXT.title,
+    color: COLORS.onPanel,
   },
   resumeMeta: {
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
     opacity: 0.7,
     fontSize: 13,
   },
@@ -277,7 +242,7 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     marginTop: 8,
-    backgroundColor: 'rgba(247, 245, 238, 0.18)',
+    backgroundColor: COLORS.glassStrong,
     overflow: 'hidden',
   },
   resumeFill: {

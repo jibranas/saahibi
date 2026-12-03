@@ -104,15 +104,18 @@ async function loadWordsByAyah() {
 
     const last = words[words.length - 1];
     const nominalCase = String(segment.NominalCase ?? '').trim() || null;
+    const lemma = String(segment.Lemma ?? '').trim();
     if (last && last.wordNo === wordNo) {
       last.text += segment.Text ?? '';
       // Prefer the first stem case tag on the word (SegmentNo order).
       if (nominalCase && !last.nominalCase) last.nominalCase = nominalCase;
+      if (lemma) last.lemmas.push(lemma);
     } else {
       words.push({
         wordNo,
         text: segment.Text ?? '',
         nominalCase,
+        lemmas: lemma ? [lemma] : [],
       });
     }
   }
@@ -121,6 +124,10 @@ async function loadWordsByAyah() {
     for (const word of words) {
       word.norm = normalizeArabic(word.text);
       word.exact = exactKey(word.text);
+      // Letters alone conflate homographs (جَنَّة garden / جِنَّة madness /
+      // جُنَّة shield all become `جنة`); the segment lemmas tell them apart.
+      word.lemmaKey = word.lemmas.join('+');
+      delete word.lemmas;
     }
   }
 
@@ -214,6 +221,8 @@ export function getWordText(surahId, ayahNo, wordNo) {
  *                 cards are duplicates (so case variants stay separate cards)
  *  - `normalized` the letters-only phrase, used to find occurrences elsewhere
  *  - `exactWords` per-word exactKeys for vowelled occurrence matching
+ *  - `lemmaKeys`  per-word joined segment lemmas, so occurrences only match
+ *                 the same word and not a homograph with the same letters
  *
  * plus `offsets`, the word-number deltas from the first ref, which lets a
  * non-contiguous example (a pronoun and a later noun) still be matched.
@@ -242,14 +251,17 @@ export function describePhrase(refs) {
   const texts = [];
   const normalized = [];
   const exactWords = [];
+  const lemmaKeys = [];
   for (const ref of ordered) {
-    const text = getWordText(ref.surahId, ref.ayahNo, ref.wordNo);
+    const word = wordAt(getAyahWords(ref.surahId, ref.ayahNo), ref.wordNo);
+    const text = word?.text ?? null;
     const norm = normalizeArabic(text);
     const exact = exactKey(text);
     if (!text || !norm || !exact) return null;
     texts.push(text);
     normalized.push(norm);
     exactWords.push(exact);
+    lemmaKeys.push(word.lemmaKey ?? '');
   }
 
   const base = ordered[0].wordNo;
@@ -258,6 +270,7 @@ export function describePhrase(refs) {
     normalized: normalized.join(' '),
     words: normalized,
     exactWords,
+    lemmaKeys,
     offsets: ordered.map((r) => r.wordNo - base),
     wordCount: ordered.length,
     refs: ordered,
@@ -270,6 +283,7 @@ export function describePhrase(refs) {
  *
  * `mode: 'normalized'` (default) matches letters only.
  * `mode: 'exact'` keeps tanween / short vowels so case endings stay distinct.
+ * Either way each word must also share the phrase word's `lemmaKey`.
  * `nominalCase` (optional, e.g. NOM/ACC/GEN) keeps only words tagged with that
  * morphology case — needed when ACC and GEN share the same vowelling (Musa,
  * Adam as ghair munsarif).
@@ -287,6 +301,12 @@ function matchingRefs(phrase, { mode = 'normalized', nominalCase = null } = {}) 
     nominalCase != null && String(nominalCase).trim() !== ''
       ? String(nominalCase).trim().toUpperCase()
       : null;
+  const lemmaKeys = phrase.lemmaKeys ?? null;
+  const sameWord = (word, i) =>
+    word != null &&
+    word[field] === keyWords[i] &&
+    (lemmaKeys == null || word.lemmaKey === lemmaKeys[i]);
+
   const candidates = index.get(keyWords[0]);
   if (!candidates) return [];
 
@@ -297,7 +317,7 @@ function matchingRefs(phrase, { mode = 'normalized', nominalCase = null } = {}) 
     if (!words) continue;
 
     const first = wordAt(words, wordNo);
-    if (!first || first[field] !== keyWords[0]) continue;
+    if (!sameWord(first, 0)) continue;
     if (caseFilter && String(first.nominalCase ?? '').toUpperCase() !== caseFilter) {
       continue;
     }
@@ -305,7 +325,7 @@ function matchingRefs(phrase, { mode = 'normalized', nominalCase = null } = {}) 
     let ok = true;
     for (let i = 1; i < keyWords.length; i += 1) {
       const other = wordAt(words, wordNo + phrase.offsets[i]);
-      if (!other || other[field] !== keyWords[i]) {
+      if (!sameWord(other, i)) {
         ok = false;
         break;
       }

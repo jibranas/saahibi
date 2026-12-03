@@ -11,17 +11,22 @@ import {
   View,
 } from 'react-native';
 
-import { getRuleByKey } from '../data/rules';
-import { COLORS, FONTS, RADII } from '../theme';
+import { COLORS, FONTS, RADII, TEXT } from '../theme';
+import Tap from './Tap';
 import { shortMeaning, useRootMeaning } from '../utils/useRootMeaning';
-import { missText } from '../utils/progress';
-import { learnedFormsOf } from '../utils/vocab';
+import { grammarLesson, missText, WEAKNESS_LABEL } from '../utils/progress';
+import { DIMENSION_LABELS } from '../utils/quizQuestions';
+import { cleanGloss, learnedFormsOf, stripDiacritics } from '../utils/vocab';
 import { registerVocabBack } from '../utils/vocabBack';
+import ArabicWord from './ArabicWord';
 import ExampleCard from './ExampleCard';
 import MeaningBars from './MeaningBars';
 import { rootProgress, rootProgressLabel, spacedRoot } from './VocabRootGrid';
+import { LessonLink } from './WeakAreas';
 
-const MAX_DOTS = 12;
+const COLUMNS = 3;
+const TILE_GAP = 8;
+const CARD_HEIGHT_SHARE = 0.97;
 const OPEN_SPRING = { friction: 9, tension: 60, useNativeDriver: true };
 const CLOSE_MS = 180;
 const PANEL_MAX_SHARE = 0.65;
@@ -54,7 +59,49 @@ function toCardProps(entry) {
     ],
     translations: entry.gloss,
     ruleKey: entry.ruleKey,
+    text: entry.text,
+    root: entry.root,
+    partOfSpeech: entry.partOfSpeech,
   };
+}
+
+function tileGloss(gloss) {
+  if (gloss && typeof gloss === 'object') {
+    return cleanGloss(gloss.en ?? Object.values(gloss).find(Boolean));
+  }
+  return cleanGloss(gloss);
+}
+
+/** One collected word in the 3-column grid; tap to open its full card. */
+function WordTile({ item, weak, onPress }) {
+  if (!item) return <View style={styles.tileSpacer} />;
+  const gloss = tileGloss(item.translations);
+  return (
+    <Tap
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.text}${gloss ? `, ${gloss}` : ''}${weak ? ', needs practice' : ''}`}
+      style={({ pressed }) => [
+        styles.tile,
+        weak && styles.tileWeak,
+        pressed && styles.tilePressed,
+      ]}
+    >
+      {weak ? <View style={styles.tileDot} /> : null}
+      <ArabicWord
+        text={item.text}
+        root={item.root}
+        partOfSpeech={item.partOfSpeech}
+        fontSize={24}
+        style={styles.tileArabic}
+      />
+      {gloss ? (
+        <Text style={styles.tileGloss} numberOfLines={2}>
+          {gloss}
+        </Text>
+      ) : null}
+    </Tap>
+  );
 }
 
 function Chevron({ progress }) {
@@ -69,51 +116,101 @@ function Chevron({ progress }) {
   );
 }
 
+/** A quiz item's ref (`exact:4:11:71@ACC`) in the card's form (`4:11:71`). */
+function cardRef(ref) {
+  return String(ref ?? '')
+    .replace(/^[a-z]+:/i, '')
+    .replace(/@.*$/, '')
+    .split(',')[0];
+}
+
 /**
- * What is weak about this root: a headline, the last few mistakes (what was
- * chosen, what was right), and a weak word form on the current card.
- * Recovery stays in the background: no count of how many right answers it
- * still needs.
+ * Open misses grouped by the page (word card) they were made on: matched by
+ * the card's phrase ref, else by the word without diacritics. A miss on a
+ * form that isn't collected goes on the first card, so none is lost.
  */
-function StatusPanel({ insight, weakRule, onPractice }) {
-  const weak = insight?.status === 'weak';
-  if (!weak && !weakRule) return null;
-  const misses = weak ? insight.misses : [];
+function missesByPage(pages, misses) {
+  const byPage = pages.map(() => []);
+  for (const miss of misses ?? []) {
+    const ref = cardRef(miss.ref);
+    let index = ref ? pages.findIndex((p) => p.phraseRef === ref) : -1;
+    if (index < 0 && miss.word) {
+      const bare = stripDiacritics(miss.word);
+      index = pages.findIndex((p) => stripDiacritics(p.text) === bare);
+    }
+    if (index < 0) index = 0;
+    if (byPage[index]) byPage[index].push(miss);
+  }
+  return byPage;
+}
+
+function MissDetail({ miss, pageText, onOpenLesson }) {
+  const dimension = miss.type === 'rule' ? DIMENSION_LABELS[miss.dimension] : null;
+  const otherForm =
+    miss.word && stripDiacritics(miss.word) !== stripDiacritics(pageText ?? '');
   return (
-    <View style={[styles.status, weak && styles.statusWeak]}>
-      {weak ? (
-        <Text style={[styles.statusHeadline, styles.textWeak]}>{insight.headline}</Text>
-      ) : null}
-      {misses.map((miss) => (
-        <Text key={`${miss.at}-${miss.type}`} style={styles.missLine} numberOfLines={2}>
-          {miss.word ? <Text style={styles.missWord}>{miss.word}  </Text> : null}
-          {missText(miss, { labeled: false })}
+    <View style={styles.missBlock}>
+      <View style={styles.missTagRow}>
+        <View style={styles.missTag}>
+          <Text style={styles.missTagText}>
+            {WEAKNESS_LABEL[miss.type]}
+            {dimension ? ` · ${dimension}` : ''}
+          </Text>
+        </View>
+        {otherForm ? (
+          <Text style={styles.missWord}>
+            on <Text style={styles.missWordArabic}>{miss.word}</Text>
+          </Text>
+        ) : null}
+      </View>
+      {miss.chosen || miss.correct ? (
+        <Text style={styles.missAnswers}>
+          <Text style={styles.missChosen}>✕ {miss.chosen ?? '—'}</Text>
+          <Text style={styles.missArrow}>{'   →   '}</Text>
+          <Text style={styles.missCorrect}>✓ {miss.correct ?? '—'}</Text>
         </Text>
-      ))}
-      {weakRule ? (
-        <Text style={styles.missLine} numberOfLines={1}>
-          Word form needs practice: {weakRule.simpleTitle}
-        </Text>
-      ) : null}
-      {weak && onPractice ? (
-        <Pressable
-          onPress={onPractice}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.statusButton, pressed && styles.backPressed]}
-        >
-          <Text style={styles.statusButtonText}>Practise →</Text>
-        </Pressable>
+      ) : (
+        <Text style={styles.missLine}>{missText(miss, { labeled: false })}</Text>
+      )}
+      {miss.type === 'rule' ? (
+        <LessonLink
+          lesson={grammarLesson(miss.lessonKey, miss.dimension)}
+          onOpenLesson={onOpenLesson}
+        />
       ) : null}
     </View>
   );
 }
 
+/** The learner's mistakes on one word card, shown inside the card. */
+function CardMisses({ misses, pageText, onOpenLesson }) {
+  if (misses.length === 0) return null;
+  return (
+    <View style={styles.cardMisses}>
+      <Text style={styles.cardMissesTitle}>Weaknesses</Text>
+      {misses.map((miss) => (
+        <MissDetail
+          key={`${miss.at}-${miss.type}`}
+          miss={miss}
+          pageText={pageText}
+          onOpenLesson={onOpenLesson}
+        />
+      ))}
+    </View>
+  );
+}
+
 /**
- * One root's collected words as swipeable example cards. The red header
- * holds the root's meanings: tap it to slide every form and its meanings
- * down over the cards.
+ * One root's collected words as a 3-column grid; tap a word to open its full
+ * example card over the grid. The red header holds the root's meanings: tap
+ * it to slide every form and its meanings down over the words.
  */
-export default function VocabRootDetail({ group, onBack, weak, insight, onPractice }) {
+export default function VocabRootDetail({
+  group,
+  onBack,
+  insight,
+  onOpenLesson,
+}) {
   const { loading, data } = useRootMeaning(group.root);
   const meaning = group.root ? shortMeaning(data) : null;
   const particle = !group.root;
@@ -123,11 +220,22 @@ export default function VocabRootDetail({ group, onBack, weak, insight, onPracti
     [group.data, data]
   );
   const hasForms = data?.forms?.length > 0 || data?.cloud?.length > 0;
+  const senses = data?.summary?.senses ?? [];
   const canExpand = !particle;
-  const headerColor = insight?.status === 'weak' ? COLORS.weak : COLORS.strong;
+  const headerColor = insight?.status === 'weak' ? COLORS.weakFill : COLORS.strongFill;
 
-  const [page, setPage] = useState(0);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const byPage = useMemo(
+    () => missesByPage(pages, insight?.status === 'weak' ? insight.misses : []),
+    [pages, insight]
+  );
+  const gridData = useMemo(() => {
+    const padded = [...pages];
+    while (padded.length % COLUMNS !== 0) padded.push(null);
+    return padded;
+  }, [pages]);
+  const [openIndex, setOpenIndex] = useState(null);
+  const [cardMounted, setCardMounted] = useState(false);
+  const cardProgress = useRef(new Animated.Value(0)).current;
   const [bodyHeight, setBodyHeight] = useState(0);
   const [headerHeight, setHeaderHeight] = useState(0);
   const [expanded, setExpanded] = useState(false);
@@ -152,58 +260,65 @@ export default function VocabRootDetail({ group, onBack, weak, insight, onPracti
     return () => anim.stop();
   }, [expanded, progress]);
 
-  const pageRuleKey = pages[page]?.ruleKey;
-  const pageWeakRule =
-    pageRuleKey && weak?.structures?.has(pageRuleKey) ? getRuleByKey(pageRuleKey) : null;
+  const cardOpen = openIndex != null;
+  const [shownIndex, setShownIndex] = useState(null);
+  useEffect(() => {
+    if (cardOpen) {
+      setShownIndex(openIndex);
+      setCardMounted(true);
+      Animated.spring(cardProgress, { toValue: 1, ...OPEN_SPRING }).start();
+      return undefined;
+    }
+    const anim = Animated.timing(cardProgress, {
+      toValue: 0,
+      duration: CLOSE_MS,
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: true,
+    });
+    anim.start(({ finished }) => {
+      if (finished) setCardMounted(false);
+    });
+    return () => anim.stop();
+  }, [cardOpen, openIndex, cardProgress]);
 
   const toggle = useCallback(() => setExpanded((e) => !e), []);
   const collapse = useCallback(() => setExpanded(false), []);
+  const closeCard = useCallback(() => setOpenIndex(null), []);
 
   useEffect(
     () =>
       registerVocabBack(() => {
-        if (expanded) collapse();
+        if (cardOpen) closeCard();
+        else if (expanded) collapse();
         else onBack();
       }),
-    [expanded, collapse, onBack]
+    [cardOpen, closeCard, expanded, collapse, onBack]
   );
 
-  const onPagerLayout = useCallback((e) => {
-    const { width, height } = e.nativeEvent.layout;
-    setSize((current) =>
-      current.width === width && current.height === height
-        ? current
-        : { width, height }
-    );
-  }, []);
-
-  const onMomentumScrollEnd = useCallback(
-    (e) => {
-      if (!size.width) return;
-      setPage(Math.round(e.nativeEvent.contentOffset.x / size.width));
-    },
-    [size.width]
-  );
-
-  const renderItem = useCallback(
+  const renderTile = useCallback(
     ({ item, index }) => (
-      <View style={[styles.page, { width: size.width, height: size.height }]}>
-        <ExampleCard
-          surahId={item.surahId}
-          ayahNo={item.ayahNo}
-          words={item.words}
-          translations={item.translations}
-          ruleKey={item.ruleKey}
-          phraseRef={item.phraseRef}
-          active={index === page}
-          autoPlay={index === page}
-          collectVocab={false}
-          showRootMeaning={false}
-        />
-      </View>
+      <WordTile
+        item={item}
+        weak={item ? (byPage[index]?.length ?? 0) > 0 : false}
+        onPress={() => setOpenIndex(index)}
+      />
     ),
-    [size.width, size.height, page]
+    [byPage]
   );
+
+  const shownPage = shownIndex != null ? pages[shownIndex] : null;
+  const cardOpacity = cardProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 1],
+  });
+  const cardScale = cardProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.94, 1],
+  });
+  const cardDimOpacity = cardProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 0.35],
+  });
 
   const panelTranslate = progress.interpolate({
     inputRange: [0, 1],
@@ -255,7 +370,7 @@ export default function VocabRootDetail({ group, onBack, weak, insight, onPracti
 
   return (
     <View style={styles.root}>
-      <Pressable
+      <Tap
         onPress={onBack}
         hitSlop={10}
         accessibilityRole="button"
@@ -263,7 +378,7 @@ export default function VocabRootDetail({ group, onBack, weak, insight, onPracti
         style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
       >
         <Text style={styles.backText}>‹ All roots</Text>
-      </Pressable>
+      </Tap>
 
       <View
         style={styles.body}
@@ -274,7 +389,7 @@ export default function VocabRootDetail({ group, onBack, weak, insight, onPracti
           onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
         >
           {canExpand ? (
-            <Pressable
+            <Tap
               onPress={toggle}
               accessibilityRole="button"
               accessibilityState={{ expanded }}
@@ -287,7 +402,7 @@ export default function VocabRootDetail({ group, onBack, weak, insight, onPracti
               ]}
             >
               {headerContent}
-            </Pressable>
+            </Tap>
           ) : (
             <View style={[styles.strip, styles.stripParticle]}>
               {headerContent}
@@ -295,47 +410,67 @@ export default function VocabRootDetail({ group, onBack, weak, insight, onPracti
           )}
         </View>
 
-        {particle ? null : (
-          <StatusPanel insight={insight} weakRule={pageWeakRule} onPractice={onPractice} />
-        )}
 
-        <View style={styles.pager} onLayout={onPagerLayout}>
-          {size.width > 0 ? (
-            <FlatList
-              data={pages}
-              keyExtractor={(item) => item.key}
-              renderItem={renderItem}
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              onMomentumScrollEnd={onMomentumScrollEnd}
-              extraData={page}
-              getItemLayout={(_, index) => ({
-                length: size.width,
-                offset: size.width * index,
-                index,
-              })}
-              initialNumToRender={2}
-              windowSize={3}
-            />
-          ) : null}
-        </View>
+        <FlatList
+          style={styles.grid}
+          contentContainerStyle={styles.gridContent}
+          columnWrapperStyle={styles.gridRow}
+          data={gridData}
+          numColumns={COLUMNS}
+          keyExtractor={(item, index) => item?.key ?? `spacer-${index}`}
+          renderItem={renderTile}
+          extraData={byPage}
+          showsVerticalScrollIndicator={false}
+        />
 
-        {pages.length > 1 ? (
-          <View style={styles.pagerFooter}>
-            {pages.length <= MAX_DOTS ? (
-              <View style={styles.dots}>
-                {pages.map((p, i) => (
-                  <View
-                    key={p.key}
-                    style={[styles.dot, i === page && styles.dotActive]}
+        {cardMounted && shownPage ? (
+          <View
+            style={[styles.cardOverlay, { top: headerHeight }]}
+            pointerEvents={cardOpen ? 'auto' : 'none'}
+          >
+            <Animated.View
+              style={[StyleSheet.absoluteFill, styles.dim, { opacity: cardDimOpacity }]}
+            >
+              <Pressable
+                style={StyleSheet.absoluteFill}
+                onPress={closeCard}
+                accessibilityLabel="Close word"
+              />
+            </Animated.View>
+            <Animated.View
+              style={[
+                styles.cardHolder,
+                {
+                  height: Math.max(
+                    320,
+                    (bodyHeight - headerHeight) * CARD_HEIGHT_SHARE
+                  ),
+                  opacity: cardOpacity,
+                  transform: [{ scale: cardScale }],
+                },
+              ]}
+            >
+              <ExampleCard
+                key={shownPage.key}
+                surahId={shownPage.surahId}
+                ayahNo={shownPage.ayahNo}
+                words={shownPage.words}
+                translations={shownPage.translations}
+                ruleKey={shownPage.ruleKey}
+                phraseRef={shownPage.phraseRef}
+                active={cardOpen}
+                autoPlay={cardOpen}
+                collectVocab={false}
+                showRootMeaning={false}
+                footer={
+                  <CardMisses
+                    misses={byPage[shownIndex] ?? []}
+                    pageText={shownPage.text}
+                    onOpenLesson={onOpenLesson}
                   />
-                ))}
-              </View>
-            ) : null}
-            <Text style={styles.counter}>
-              {page + 1} / {pages.length}
-            </Text>
+                }
+              />
+            </Animated.View>
           </View>
         ) : null}
 
@@ -376,6 +511,16 @@ export default function VocabRootDetail({ group, onBack, weak, insight, onPracti
                 showsVerticalScrollIndicator={false}
                 nestedScrollEnabled
               >
+                {senses.length > 0 ? (
+                  <View style={styles.senses}>
+                    <Text style={styles.sensesTitle}>Meanings in the Quran</Text>
+                    {senses.map((sense) => (
+                      <Text key={sense} style={styles.sense}>
+                        {`\u2022 ${sense}`}
+                      </Text>
+                    ))}
+                  </View>
+                ) : null}
                 {loading ? (
                   <ActivityIndicator size="small" color={COLORS.onRoot} />
                 ) : hasForms ? (
@@ -408,7 +553,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   backPressed: {
-    opacity: 0.6,
   },
   backText: {
     color: COLORS.primary,
@@ -435,10 +579,9 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 0,
   },
   stripPressed: {
-    opacity: 0.92,
   },
   stripParticle: {
-    backgroundColor: COLORS.surfaceDeep,
+    backgroundColor: COLORS.panelDeep,
     paddingVertical: 14,
   },
   rootLetters: {
@@ -466,7 +609,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   particleTitle: {
-    color: COLORS.onPrimary,
+    color: COLORS.onPanel,
     fontSize: 16,
     fontStyle: 'italic',
     marginBottom: 4,
@@ -481,49 +624,73 @@ const styles = StyleSheet.create({
     opacity: 0.75,
     fontSize: 12,
   },
-  status: {
-    marginBottom: 10,
-    padding: 12,
-    borderRadius: RADII.lg,
-    backgroundColor: COLORS.surfaceAlt,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    gap: 4,
-  },
-  statusWeak: {
-    backgroundColor: COLORS.weakSoft,
-    borderColor: COLORS.weakBorder,
-  },
-  statusHeadline: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  textWeak: {
-    color: COLORS.weak,
-  },
   missLine: {
     color: COLORS.textPrimary,
     fontSize: 13,
     lineHeight: 20,
   },
-  missWord: {
-    fontFamily: FONTS.arabic,
-    fontSize: 16,
+  missType: {
+    fontWeight: '700',
+  },
+  missBlock: {
+    gap: 3,
+  },
+  missAnswers: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  missChosen: {
     color: COLORS.weak,
+    fontWeight: '600',
+    textDecorationLine: 'line-through',
   },
-  statusButton: {
+  missArrow: {
+    color: COLORS.textMuted,
+  },
+  missCorrect: {
+    color: COLORS.strong,
+    fontWeight: '700',
+  },
+  missTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  missWord: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+  },
+  missWordArabic: {
+    fontFamily: FONTS.arabic,
+    color: COLORS.textPrimary,
+    fontSize: 15,
+  },
+  missTag: {
     alignSelf: 'flex-start',
-    marginTop: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.weak,
+    backgroundColor: COLORS.weakSoft,
   },
-  statusButtonText: {
-    color: COLORS.onRoot,
+  missTagText: {
+    ...TEXT.kicker,
+    color: COLORS.weak,
     fontSize: 13,
-    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  cardMisses: {
+    gap: 8,
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.borderStrong,
+  },
+  cardMissesTitle: {
+    ...TEXT.kicker,
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    letterSpacing: 0.6,
   },
   metaDivider: {
     color: COLORS.onRoot,
@@ -576,6 +743,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingBottom: 14,
   },
+  senses: {
+    gap: 4,
+    paddingHorizontal: 4,
+    paddingBottom: 12,
+    marginBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.onRoot,
+  },
+  sensesTitle: {
+    ...TEXT.kicker,
+    color: COLORS.onRoot,
+    opacity: 0.85,
+    fontSize: 13,
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  sense: {
+    color: COLORS.onRoot,
+    fontSize: 14,
+    lineHeight: 20,
+  },
   panelEmpty: {
     color: COLORS.onRoot,
     fontSize: 13,
@@ -583,35 +771,66 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: 12,
   },
-  pager: {
+  grid: {
     flex: 1,
   },
-  page: {
-    paddingHorizontal: 2,
-    paddingBottom: 4,
+  gridContent: {
+    gap: TILE_GAP,
+    paddingBottom: 16,
   },
-  pagerFooter: {
+  gridRow: {
+    gap: TILE_GAP,
+  },
+  tile: {
+    flex: 1,
+    minHeight: 104,
     alignItems: 'center',
-    gap: 6,
-    paddingTop: 8,
-    paddingBottom: 12,
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: COLORS.border,
   },
-  dots: {
-    flexDirection: 'row',
-    gap: 6,
+  tileWeak: {
+    borderWidth: 1,
+    borderColor: COLORS.weakBorder,
   },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.borderStrong,
+  tilePressed: {
   },
-  dotActive: {
-    backgroundColor: COLORS.root,
-    width: 16,
+  tileSpacer: {
+    flex: 1,
   },
-  counter: {
-    color: COLORS.textMuted,
-    fontSize: 12,
+  tileDot: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: COLORS.weak,
+  },
+  tileArabic: {
+    textAlign: 'center',
+  },
+  tileGloss: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    lineHeight: 14,
+    textAlign: 'center',
+  },
+  cardOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 1,
+    elevation: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  cardHolder: {
+    width: '100%',
   },
 });

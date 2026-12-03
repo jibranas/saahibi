@@ -13,7 +13,8 @@ import {
  * Two different keys are at play, deliberately:
  *  - cards are de-duplicated on the *vowelled* phrase by default
  *  - occurrences default to the *letters-only* phrase, so most cards show
- *    every place the same spelling appears, whatever its case
+ *    every place the same spelling of the same word (lemma) appears,
+ *    whatever its case
  *
  * Case-ending lessons opt into vowelled matching with
  * `occurrenceMatch: 'exact'` (phraseRef becomes `exact:…`). Those lessons
@@ -120,9 +121,10 @@ function decorate(body) {
         CASE_REF_SUFFIX_RE.test(String(nominalCaseRaw).trim().toUpperCase())
           ? String(nominalCaseRaw).trim().toUpperCase()
           : null;
-      const memoKey = matchExact
-        ? `exact:${phrase.exact}${nominalCase ? `@${nominalCase}` : ''}`
-        : phrase.normalized;
+      const memoKey =
+        (matchExact
+          ? `exact:${phrase.exact}${nominalCase ? `@${nominalCase}` : ''}`
+          : phrase.normalized) + `|${phrase.lemmaKeys.join(' ')}`;
 
       const presetCount =
         example?.occurrenceCount != null

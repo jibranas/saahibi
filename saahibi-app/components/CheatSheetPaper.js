@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.paper,
     borderRadius: RADII.sm,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.paperBorder,
     paddingHorizontal: 10,
     paddingTop: 14,
     paddingBottom: 10,
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   title: {
-    color: COLORS.primary,
+    color: COLORS.paperAccent,
     fontSize: 16,
     fontWeight: '800',
     textAlign: 'center',
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontFamily: FONTS.arabic,
-    color: COLORS.textSecondary,
+    color: COLORS.paperInkSecondary,
     fontSize: 15,
     lineHeight: 28,
     textAlign: 'center',
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.border,
+    borderTopColor: COLORS.paperBorder,
     paddingVertical: 6,
     paddingHorizontal: 4,
   },
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   },
   itemAr: {
     fontFamily: FONTS.arabic,
-    color: COLORS.primary,
+    color: COLORS.paperAccent,
     fontSize: 20,
     lineHeight: 32,
     writingDirection: 'rtl',
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   },
   itemEn: {
     flex: 1,
-    color: COLORS.textSecondary,
+    color: COLORS.paperInkSecondary,
     fontSize: 13,
   },
   itemEnCompact: {
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.border,
+    borderTopColor: COLORS.paperBorder,
   },
   headerRow: {
     borderTopWidth: 0,
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
   },
   groupStart: {
     borderTopWidth: 1,
-    borderTopColor: COLORS.borderStrong,
+    borderTopColor: COLORS.paperBorderStrong,
   },
   headerCell: {
     flex: 1,
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   headerLabel: {
-    color: COLORS.textPrimary,
+    color: COLORS.paperInk,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     fontSize: 6,
   },
   headerMeta: {
-    color: COLORS.textMuted,
+    color: COLORS.paperInkMuted,
     fontSize: 10,
     marginTop: 1,
   },
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
   },
   cellAr: {
     fontFamily: FONTS.arabic,
-    color: COLORS.primary,
+    color: COLORS.paperAccent,
     fontSize: 17,
     lineHeight: 30,
     writingDirection: 'rtl',
@@ -317,12 +317,12 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   cellTl: {
-    color: COLORS.textSecondary,
+    color: COLORS.paperInkSecondary,
     fontSize: 10,
     marginTop: 1,
   },
   cellEn: {
-    color: COLORS.textMuted,
+    color: COLORS.paperInkMuted,
     fontSize: 9,
     marginTop: 1,
   },
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingRight: 2,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.border,
+    borderTopColor: COLORS.paperBorder,
   },
   genderBannerCompact: {
     paddingVertical: 2,

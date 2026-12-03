@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    backgroundColor: COLORS.strongBorder,
+    backgroundColor: COLORS.strong,
     borderRightWidth: 3,
     borderRightColor: COLORS.strong,
   },

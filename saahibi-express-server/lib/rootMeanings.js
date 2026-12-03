@@ -1,5 +1,9 @@
+import { lendMeanings } from '../../saahibi-app/utils/formMatch.js';
 import { Morphology } from '../models/Morphology.js';
 import { RootMeaning } from '../models/RootMeaning.js';
+import { RootSummary } from '../models/RootSummary.js';
+import { allSegments, ensureMorphologyStore } from './morphologyStore.js';
+import { pickMainSegment } from './quranStats.js';
 import { docIdForRoot, ensureRootIndex } from './rootIndex.js';
 
 /** Morphology `Root` (compact) → rootMeaning `root.letters` (slashed). */
@@ -9,8 +13,45 @@ export function compactToSlashedRoot(compactRoot) {
   return [...compact].join('/');
 }
 
+const LEADING_ROMAN = /^(?:I|II|III|IV|V|VI|VII|VIII|IX|X)\s+(?=[[(\d])/;
+const LEADING_NOTE = /^\[[^\]]*\]\s*/;
+const LEADING_NUMBER = /^\(?\d+\)?\s+/;
+
+/**
+ * A dictionary definition such as
+ * `I [n., pl. كُفَّار kuffār] 2 husbandman, planter, farmer` → the sense
+ * `husbandman, planter, farmer`. Sub-entry numerals, grammar notes, sense
+ * numbers and asides are dropped; commas inside the sense are kept.
+ */
+export function senseOf(meaning) {
+  let text = String(meaning ?? '').trim();
+  for (let prev = null; prev !== text; ) {
+    prev = text;
+    text = text
+      .replace(LEADING_ROMAN, '')
+      .replace(LEADING_NUMBER, '')
+      .replace(LEADING_NOTE, '')
+      .replace(/^[\s,;:.]+/, '');
+  }
+  for (let prev = null; prev !== text; ) {
+    prev = text;
+    text = text.replace(/\s*\([^()]*\)/g, '').replace(/\s*\[[^[\]]*\]/g, '');
+  }
+  text = text
+    .replace(/[[\]]/g, '')
+    .replace(/(^|\s)[a-h]\)\s+/g, '$1')
+    .replace(/\*/g, '')
+    .replace(/(^|[\s,;])['‘“"]/g, '$1')
+    .replace(/['’”"](?=$|[\s,;.!?])/g, '')
+    .replace(/\s+([,;.!?])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s,;:]+|[\s,;:]+$/g, '')
+    .trim();
+  return text;
+}
+
 function glossesOf(meaning) {
-  return String(meaning ?? '')
+  return senseOf(meaning)
     .split(/[,;]/)
     .map((part) => part.trim())
     .filter(Boolean);
@@ -40,14 +81,6 @@ export function buildMeaningCloud(forms) {
   );
 }
 
-function cleanGloss(gloss) {
-  return gloss
-    .replace(/\s*\([^)]*\)/g, '')
-    .replace(/\s*\[[^\]]*\]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 /** `(1) أَسْفَار` → `أَسْفَار`. The sense number stays in the transliteration. */
 function stripSensePrefix(arabic) {
   return String(arabic ?? '')
@@ -73,25 +106,22 @@ function wordCount(arabic) {
 }
 
 /**
- * One entry per word form, with its own Quran count and its glosses
- * de-duplicated. Unlike the cloud, counts are never shared between glosses,
- * so they add up to the root's real total.
+ * One entry per word form, with its own Quran count, one meaning per
+ * dictionary sense (de-duplicated). Unlike the cloud, counts are never
+ * shared between glosses, so they add up to the root's real total.
  */
 export function buildFormMeanings(forms) {
   const result = [];
   for (const form of Array.isArray(forms) ? forms : []) {
     const count = Number(form?.occurrences) || 0;
     if (count <= 0) continue;
-    const seen = new Set();
     const meanings = [];
     const definitions = Array.isArray(form?.definitions) ? form.definitions : [];
     for (const definition of definitions) {
-      for (const gloss of glossesOf(definition?.meaning)) {
-        const clean = cleanGloss(gloss);
-        const key = clean.toLowerCase();
-        if (!clean || seen.has(key)) continue;
-        seen.add(key);
-        meanings.push(clean);
+      const sense = senseOf(definition?.meaning);
+      const key = sense.toLowerCase();
+      if (sense && !meanings.some((m) => m.toLowerCase() === key)) {
+        meanings.push(sense);
       }
     }
     result.push({
@@ -119,11 +149,55 @@ export function buildFormMeanings(forms) {
   return result.sort((a, b) => b.count - a.count);
 }
 
+let wordsByRoot = null;
+
+/**
+ * Every root-bearing Quran word grouped by its corpus root, shaped as the
+ * app passes words to `matchForm` (grammar as `/api/word-grammar` sends it).
+ */
+export function corpusWordsByRoot() {
+  if (wordsByRoot) return wordsByRoot;
+  const byRoot = new Map();
+  let parts = [];
+  const flush = () => {
+    const main = pickMainSegment(parts);
+    const root = String(main?.Root ?? '').trim();
+    if (root) {
+      if (!byRoot.has(root)) byRoot.set(root, []);
+      byRoot.get(root).push({
+        text: parts.map((s) => s.Text ?? '').join(''),
+        grammar: {
+          lemma: main.Lemma || null,
+          partOfSpeech: main.PartOfSpeech ?? null,
+          number: main.Number ?? null,
+          segments: parts.map((s) => ({ text: s.Text ?? '', root: s.Root || null })),
+        },
+      });
+    }
+    parts = [];
+  };
+  for (const segment of allSegments()) {
+    const last = parts[parts.length - 1];
+    if (
+      last &&
+      (last.SurahId !== segment.SurahId ||
+        last.AyahNo !== segment.AyahNo ||
+        last.WordNo !== segment.WordNo)
+    ) {
+      flush();
+    }
+    parts.push(segment);
+  }
+  if (parts.length > 0) flush();
+  wordsByRoot = byRoot;
+  return wordsByRoot;
+}
+
 /**
  * `letters` are rebuilt from the corpus root rather than taken from the
  * document, whose spelling can carry tatweel or run back to front.
  */
-function toClientPayload(compactRoot, doc) {
+function toClientPayload(compactRoot, doc, words, summary) {
   const root = doc?.root;
   if (!root) return null;
 
@@ -131,22 +205,36 @@ function toClientPayload(compactRoot, doc) {
     root: compactRoot,
     letters: compactToSlashedRoot(compactRoot),
     transliteration: root.transliteration ?? '',
+    summary: summary ? { short: summary.short, senses: summary.senses ?? [] } : null,
     cloud: buildMeaningCloud(root.forms),
-    forms: buildFormMeanings(root.forms),
+    forms: lendMeanings(buildFormMeanings(root.forms), words),
   };
 }
+
+const payloadCache = new Map();
 
 export async function fetchRootMeaningByCompactRoot(compactRoot) {
   const compact = String(compactRoot ?? '').trim();
   if (!compact) return null;
+  if (payloadCache.has(compact)) return payloadCache.get(compact);
 
-  await ensureRootIndex();
+  await Promise.all([ensureRootIndex(), ensureMorphologyStore()]);
   const id = docIdForRoot(compact);
   if (!id) return null;
-  const doc = await RootMeaning.findById(id).lean();
+  const [doc, summary] = await Promise.all([
+    RootMeaning.findById(id).lean(),
+    RootSummary.findOne({ root: compact }, { short: 1, senses: 1 }).lean(),
+  ]);
   if (!doc) return null;
 
-  return toClientPayload(compact, doc);
+  const payload = toClientPayload(
+    compact,
+    doc,
+    corpusWordsByRoot().get(compact) ?? [],
+    summary
+  );
+  payloadCache.set(compact, payload);
+  return payload;
 }
 
 export async function fetchRootMeaningForWord({ surahId, ayahNo, wordNo }) {

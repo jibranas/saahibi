@@ -3,7 +3,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,7 +11,8 @@ import {
 } from 'react-native';
 import { PostHogMaskView } from 'posthog-react-native';
 
-import { COLORS, RADII, SPACING, TYPE } from '../theme';
+import { COLORS, RADII, SPACING, TEXT, TYPE } from '../theme';
+import Tap from '../components/Tap';
 import { isValidBetaProfile } from '../utils/betaProfile';
 
 export default function WelcomeScreen({ onContinue }) {
@@ -95,7 +95,7 @@ export default function WelcomeScreen({ onContinue }) {
             </PostHogMaskView>
           </View>
 
-          <Pressable
+          <Tap
             onPress={handleContinue}
             disabled={!canContinue}
             style={({ pressed }) => [
@@ -107,7 +107,7 @@ export default function WelcomeScreen({ onContinue }) {
             <Text style={styles.buttonText}>
               {submitting ? 'Continuing…' : 'Continue'}
             </Text>
-          </Pressable>
+          </Tap>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -128,14 +128,14 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.xxl,
   },
   brand: {
+    ...TEXT.title,
     fontSize: TYPE.title,
-    fontWeight: '700',
     color: COLORS.primary,
     marginBottom: SPACING.md,
   },
   headline: {
+    ...TEXT.title,
     fontSize: 26,
-    fontWeight: '700',
     color: COLORS.textPrimary,
     lineHeight: 32,
     marginBottom: SPACING.md,
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   },
   button: {
     backgroundColor: COLORS.surfaceDeep,
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
     paddingVertical: 16,
     alignItems: 'center',
   },
@@ -178,11 +178,11 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   buttonPressed: {
-    opacity: 0.85,
   },
   buttonText: {
+    ...TEXT.kicker,
     color: COLORS.onPrimary,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 18,
+    letterSpacing: 0.8,
   },
 });

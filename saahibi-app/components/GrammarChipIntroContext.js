@@ -17,7 +17,7 @@ import { useVocab } from './VocabContext';
 
 // Longer than VocabContext's INTRO_DELAY_MS, so a vocab callout that is about
 // to open after the last landing always wins and this one waits its turn.
-const SETTLE_MS = 900;
+const SETTLE_MS = 400;
 
 export const TOTAL_CHIPS = 4;
 
@@ -28,7 +28,8 @@ const ChipIntroActionsContext = createContext(null);
  * Introduces the grammatical-details chips: once as a whole the first time
  * any chip is on screen, then each chip on its own the first time it shows
  * up after that. Waits for the vocab flights and callout to finish so the
- * two spotlights never overlap.
+ * two spotlights never overlap, and for any overlay the app reports through
+ * `setChipIntroBlocked` to close.
  */
 export function GrammarChipIntroProvider({ children }) {
   const posthog = usePostHog();
@@ -37,9 +38,14 @@ export function GrammarChipIntroProvider({ children }) {
   const [intro, setIntro] = useState(null);
   // null until loaded, so nothing fires before we know what was seen.
   const seenRef = useRef(null);
-  const candidateRef = useRef(null);
+  // Every grid currently asking, newest last, so closing an overlay falls
+  // back to the card underneath it.
+  const candidatesRef = useRef([]);
   const introRef = useRef(null);
   const timerRef = useRef(null);
+  // Keys of whatever covers the screen right now (sheets, pickers, modals,
+  // card-level explainers). Nothing opens while any are present.
+  const blockedRef = useRef(new Set());
   const vocabBusy = flights.length > 0 || pending > 0 || Boolean(vocabIntro);
   const vocabBusyRef = useRef(vocabBusy);
   vocabBusyRef.current = vocabBusy;
@@ -48,14 +54,17 @@ export function GrammarChipIntroProvider({ children }) {
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = null;
     const seen = seenRef.current;
-    const candidate = candidateRef.current;
-    if (!seen || !candidate || introRef.current || vocabBusyRef.current) return;
+    const latest = () => candidatesRef.current[candidatesRef.current.length - 1];
+    const candidate = latest();
+    const busy = () =>
+      introRef.current || vocabBusyRef.current || blockedRef.current.size > 0;
+    if (!seen || !candidate || busy()) return;
     if (!candidate.labels.some((l) => !seen.has(l))) return;
 
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
-      const req = candidateRef.current;
-      if (!req || introRef.current || vocabBusyRef.current) return;
+      const req = latest();
+      if (!req || busy()) return;
       const unseen = req.labels.filter((l) => !seen.has(l));
       if (unseen.length === 0) return;
 
@@ -67,7 +76,7 @@ export function GrammarChipIntroProvider({ children }) {
       // Card scrolled away or unmounted: retry on the next request.
       if (!node) return;
       node.measureInWindow((x, y, width, height) => {
-        if ((!width && !height) || introRef.current) return;
+        if ((!width && !height) || busy()) return;
         const next = {
           variant: first ? 'intro' : 'new',
           labels,
@@ -107,11 +116,39 @@ export function GrammarChipIntroProvider({ children }) {
    */
   const requestChipIntro = useCallback(
     (request) => {
-      candidateRef.current = request;
+      candidatesRef.current = [...candidatesRef.current, request];
       tryShow();
       return () => {
-        if (candidateRef.current === request) candidateRef.current = null;
+        candidatesRef.current = candidatesRef.current.filter(
+          (r) => r !== request
+        );
       };
+    },
+    [tryShow]
+  );
+
+  /**
+   * While blocked nothing new opens, and a callout already up is hidden
+   * without being marked seen so it comes back once the screen is clear.
+   * `key` identifies the blocker, so independent overlays don't clear each
+   * other's block.
+   */
+  const setChipIntroBlocked = useCallback(
+    (key, blocked) => {
+      const blockers = blockedRef.current;
+      if (blockers.has(key) === blocked) return;
+      if (blocked) blockers.add(key);
+      else blockers.delete(key);
+      if (!blocked) {
+        if (blockers.size === 0) tryShow();
+        return;
+      }
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = null;
+      if (introRef.current) {
+        introRef.current = null;
+        setIntro(null);
+      }
     },
     [tryShow]
   );
@@ -132,8 +169,8 @@ export function GrammarChipIntroProvider({ children }) {
   }, [tryShow]);
 
   const actions = useMemo(
-    () => ({ requestChipIntro, dismissChipIntro }),
-    [requestChipIntro, dismissChipIntro]
+    () => ({ requestChipIntro, dismissChipIntro, setChipIntroBlocked }),
+    [requestChipIntro, dismissChipIntro, setChipIntroBlocked]
   );
 
   return (

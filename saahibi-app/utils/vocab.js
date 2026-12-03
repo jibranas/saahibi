@@ -27,6 +27,11 @@ export function cleanGloss(gloss) {
   return text || null;
 }
 
+/** Root letters only: root-meaning sends "ر/ح/م", vocab stores "رحم". */
+export function rootKey(root) {
+  return stripDiacritics(String(root ?? '')).replace(/[^\u0621-\u063F\u0641-\u064A\u0671]/g, '');
+}
+
 function cleanRoot(root) {
   const compact = String(root ?? '').replace(/\s/g, '').trim();
   return compact || null;
@@ -83,6 +88,7 @@ export function mergeCardWords(entries, words, { ruleKey, now = Date.now() } = {
     if (!key || word.text == null || word.text === '…') continue;
 
     const existing = next[key];
+    const nomText = String(word.grammar?.nominalCase ?? '').includes('NOM') ? word.text : null;
     if (existing) {
       const forms = existing.forms.includes(word.text)
         ? existing.forms
@@ -90,6 +96,7 @@ export function mergeCardWords(entries, words, { ruleKey, now = Date.now() } = {
       next[key] = {
         ...existing,
         forms,
+        nomText: existing.nomText ?? nomText,
         gloss: existing.gloss ?? word.gloss ?? null,
         count: existing.count + 1,
         lastSeenAt: now,
@@ -102,6 +109,7 @@ export function mergeCardWords(entries, words, { ruleKey, now = Date.now() } = {
       lemma: word.grammar?.lemma ?? null,
       root: cleanRoot(word.grammar?.root),
       text: word.text,
+      nomText,
       forms: [word.text],
       gloss: word.gloss ?? null,
       partOfSpeech: word.grammar?.partOfSpeech ?? null,
@@ -142,10 +150,63 @@ export function learnedFormsOf(entries, rootData) {
   return set;
 }
 
-/** "mercy, compassion": every meaning of a form. */
+/**
+ * Forms on a card that are new to a root the learner already had words from.
+ * `previousEntries` is the vocab before the card was recorded, `wordForms`
+ * the matched form of each word (aligned with `words`), and `rootData` a
+ * Map from each word's root to its root-meaning payload. A root with no
+ * earlier words is a new root, not a new form, so it yields nothing.
+ * Returns `[{ root, form, before, learned, total }]`, counted like
+ * `rootProgress` so the numbers agree with the vocab list.
+ */
+export function newlyUnlockedForms({ previousEntries, words, wordForms, rootData }) {
+  if (!previousEntries || !rootData) return [];
+  const all = Object.values(previousEntries);
+  const byRoot = new Map();
+  const seen = new Set();
+
+  words.forEach((word, i) => {
+    const form = wordForms[i];
+    const id = formId(form);
+    if (!id || seen.has(id)) return;
+    const root = word.grammar?.phrase?.root ?? word.grammar?.root;
+    const data = rootData.get(root);
+    const key = rootKey(root);
+    if (!key || !data?.forms?.length) return;
+
+    let slot = byRoot.get(key);
+    if (!slot) {
+      const prior = all.filter((e) => e.root && rootKey(e.root) === key);
+      slot = {
+        root: key,
+        data,
+        hasPrior: prior.length > 0,
+        learned: learnedFormsOf(prior, data),
+        added: [],
+      };
+      byRoot.set(key, slot);
+    }
+    if (!slot.hasPrior || slot.learned.has(id)) return;
+    seen.add(id);
+    slot.added.push(form);
+  });
+
+  const unlocks = [];
+  for (const slot of byRoot.values()) {
+    const total = slot.data.forms.length;
+    const before = Math.min(Math.max(slot.learned.size, 1), total);
+    const learned = Math.min(before + slot.added.length, total);
+    for (const form of slot.added) {
+      unlocks.push({ root: slot.root, form, before, learned, total });
+    }
+  }
+  return unlocks;
+}
+
+/** "mercy, compassion; kindness": every sense of a form. */
 export function formMeaning(form) {
   const meanings = (form?.meanings ?? []).filter(Boolean);
-  return meanings.length > 0 ? meanings.join(', ') : null;
+  return meanings.length > 0 ? meanings.join('; ') : null;
 }
 
 /** Index letter a root files under (hamza forms file under alif). */

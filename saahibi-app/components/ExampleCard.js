@@ -10,14 +10,18 @@ import {
 } from 'react-native';
 
 import { getChapterForRule, isVocabUnlocked } from '../data/chapters';
-import { COLORS, FONTS, RADII } from '../theme';
+import { COLORS, FONTS, RADII, TEXT } from '../theme';
+import Tap from './Tap';
 import { fetchRootMeaning } from '../utils/rootMeaning';
 import { fetchWordGrammar, wordGrammarKey } from '../utils/wordGrammar';
 import { grammarChips, roleFromPartOfSpeech } from '../utils/grammar';
 import { registerExampleCardBack } from '../utils/exampleCardBack';
 import { fetchPhraseOccurrences, PAGE_SIZE } from '../utils/phraseOccurrences';
 import { playWordAudioSequence } from '../utils/wordAudio';
+import { loadFormUnlockIntroSeen, saveFormUnlockIntroSeen } from '../utils/vocabIntro';
 import ArabicWord from './ArabicWord';
+import FormUnlockedBanner from './FormUnlockedBanner';
+import { useChipIntroActions } from './GrammarChipIntroContext';
 import GrammarChips from './GrammarChips';
 import MeaningBars from './MeaningBars';
 import OccurrencesBack from './OccurrencesBack';
@@ -28,24 +32,22 @@ import {
   formMeaning,
   learnedFormsOf,
   matchForm,
-  stripDiacritics,
+  newlyUnlockedForms,
+  rootKey,
 } from '../utils/vocab';
-
-// Root-meaning letters come back as "ر/ح/م"; vocab stores "رحم".
-function rootKey(root) {
-  return stripDiacritics(String(root ?? '')).replace(/[^\u0621-\u063F\u0641-\u064A\u0671]/g, '');
-}
 
 /** The corpus root a root-meaning payload was looked up by. */
 function payloadRootKey(entry) {
   return rootKey(entry?.root ?? entry?.letters);
 }
 
-const FLIP_DURATION_MS = 350;
+const FLIP_DURATION_MS = 280;
+// scrollTo has no completion callback; roughly how long an animated one takes.
+const SCROLL_SETTLE_MS = 300;
 // Lets the reveal scroll settle and the learner read the word before it flies.
-const VOCAB_FLY_DELAY_MS = 550;
+const VOCAB_FLY_DELAY_MS = 250;
 // Match VocabFlyLayer / VocabContext so the badge appears as words land.
-const VOCAB_FLIGHT_MS = 650;
+const VOCAB_FLIGHT_MS = 520;
 const VOCAB_STAGGER_MS = 120;
 
 function pickTranslationText(value) {
@@ -68,9 +70,14 @@ function pickPhraseTranslation(translations) {
   return pickTranslationText(translations);
 }
 
+const MIN_TEXT_SCALE = 0.78;
+function sameHeight(prev, height) {
+  return Math.abs(prev - height) < 1 ? prev : height;
+}
+
 function SpeakerButton({ onPress }) {
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       hitSlop={10}
       accessibilityLabel="Play audio"
@@ -81,7 +88,51 @@ function SpeakerButton({ onPress }) {
       ]}
     >
       <Text style={styles.speakerGlyph}>▶</Text>
-    </Pressable>
+    </Tap>
+  );
+}
+
+const MEANING_COLUMN_LIMIT = 4;
+// Senses shown per word on a multi-word card, which has a block per word.
+const WORD_BLOCK_SENSE_LIMIT = 3;
+
+/**
+ * A single word's senses, one per row. Past MEANING_COLUMN_LIMIT senses the
+ * list flows into two columns.
+ */
+function MeaningList({ meanings, scale = 1 }) {
+  const twoColumns = meanings.length > MEANING_COLUMN_LIMIT;
+  const columns = twoColumns
+    ? [
+        meanings.slice(0, Math.ceil(meanings.length / 2)),
+        meanings.slice(Math.ceil(meanings.length / 2)),
+      ]
+    : [meanings];
+  const size = twoColumns
+    ? { fontSize: 15, lineHeight: 20 }
+    : { fontSize: 17, lineHeight: 23 };
+  const rowText = {
+    fontSize: size.fontSize * scale,
+    lineHeight: Math.round(size.lineHeight * scale),
+  };
+  const dotOffset = { marginTop: Math.round((rowText.lineHeight - 5) / 2) };
+
+  return (
+    <View style={[styles.meaningList, twoColumns && styles.meaningListWide]}>
+      {columns.map((column, c) => (
+        <View
+          key={c}
+          style={[styles.meaningColumn, twoColumns && styles.meaningColumnHalf]}
+        >
+          {column.map((meaning, i) => (
+            <View key={`${meaning}-${i}`} style={styles.meaningRow}>
+              <View style={[styles.meaningDot, dotOffset]} />
+              <Text style={[styles.meaningText, rowText]}>{meaning}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -157,7 +208,15 @@ function WordGrammarBlock({
   );
 }
 
-function MeaningCloud({ forms, cloud, learnedForms, currentForms }) {
+function MeaningCloud({
+  forms,
+  cloud,
+  learnedForms,
+  currentForms,
+  unlockedForms,
+  peelReady,
+  unlockedRef,
+}) {
   return (
     <View style={styles.cloudPanel}>
       <MeaningBars
@@ -165,13 +224,74 @@ function MeaningCloud({ forms, cloud, learnedForms, currentForms }) {
         cloud={cloud}
         learnedForms={learnedForms}
         currentForms={currentForms}
+        unlockedForms={unlockedForms}
+        peelReady={peelReady}
+        unlockedRef={unlockedRef}
       />
     </View>
   );
 }
 
-function CardBack({ roots, currentForms, loading, onFlipBack }) {
+/**
+ * `revealReady`: the back face has finished flipping in. Only then is the
+ * first just-unlocked form scrolled into view and its tape allowed to peel.
+ */
+function CardBack({
+  roots,
+  currentForms,
+  unlockedForms,
+  revealReady,
+  loading,
+  onFlipBack,
+}) {
   const { entries } = useVocab();
+  const scrollRef = useRef(null);
+  const contentRef = useRef(null);
+  const scrollYRef = useRef(0);
+  const unlockedNodeRef = useRef(null);
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [peelReady, setPeelReady] = useState(false);
+  const hasUnlocked = Boolean(unlockedForms?.size);
+
+  const registerUnlocked = useCallback((node) => {
+    if (node && !unlockedNodeRef.current) unlockedNodeRef.current = node;
+  }, []);
+
+  useEffect(() => {
+    if (hasUnlocked) return;
+    unlockedNodeRef.current = null;
+    setPeelReady(false);
+  }, [hasUnlocked]);
+
+  useEffect(() => {
+    if (!revealReady || !hasUnlocked || loading || peelReady) return undefined;
+    const node = unlockedNodeRef.current;
+    const content = contentRef.current;
+    if (!node || !content || viewportHeight <= 0) {
+      setPeelReady(true);
+      return undefined;
+    }
+    let timer = null;
+    node.measureLayout(
+      content,
+      (_x, y, _width, height) => {
+        const scrollY = scrollYRef.current;
+        if (y >= scrollY && y + height <= scrollY + viewportHeight) {
+          setPeelReady(true);
+          return;
+        }
+        scrollRef.current?.scrollTo({
+          y: Math.max(0, y - (viewportHeight - height) / 2),
+          animated: true,
+        });
+        timer = setTimeout(() => setPeelReady(true), SCROLL_SETTLE_MS);
+      },
+      () => setPeelReady(true)
+    );
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [revealReady, hasUnlocked, loading, peelReady, viewportHeight]);
   const learnedByRoot = useMemo(() => {
     const map = new Map();
     if (roots.length === 0) return map;
@@ -196,7 +316,7 @@ function CardBack({ roots, currentForms, loading, onFlipBack }) {
         <View style={styles.backBadge}>
           <Text style={styles.backBadgeText}>Root meaning</Text>
         </View>
-        <Pressable
+        <Tap
           onPress={onFlipBack}
           hitSlop={10}
           accessibilityRole="button"
@@ -207,7 +327,7 @@ function CardBack({ roots, currentForms, loading, onFlipBack }) {
           ]}
         >
           <Text style={styles.backDoneButtonText}>Done ↺</Text>
-        </Pressable>
+        </Tap>
       </View>
 
       {loading ? (
@@ -217,37 +337,48 @@ function CardBack({ roots, currentForms, loading, onFlipBack }) {
         </View>
       ) : (
         <ScrollView
+          ref={scrollRef}
           style={styles.backScroll}
           contentContainerStyle={styles.backScrollContent}
           showsVerticalScrollIndicator
           nestedScrollEnabled
+          scrollEventThrottle={32}
+          onScroll={(e) => {
+            scrollYRef.current = e.nativeEvent.contentOffset.y;
+          }}
+          onLayout={(e) => setViewportHeight(e.nativeEvent.layout.height)}
         >
-          {roots.length > 0 ? (
-            roots.map((entry, i) => (
-              <View key={`${entry.letters}-${i}`} style={styles.backRootBlock}>
-                <Text style={styles.rootLetters}>
-                  {[...String(entry.letters ?? '').replace(/\s/g, '')].join(' ')}
-                </Text>
-                {entry.transliteration ? (
-                  <Text style={styles.rootTransliteration}>
-                    {entry.transliteration}
+          <View ref={contentRef} collapsable={false}>
+            {roots.length > 0 ? (
+              roots.map((entry, i) => (
+                <View key={`${entry.letters}-${i}`} style={styles.backRootBlock}>
+                  <Text style={styles.rootLetters}>
+                    {[...String(entry.letters ?? '').replace(/\s/g, '')].join(' ')}
                   </Text>
-                ) : null}
-                {entry.forms?.length > 0 || entry.cloud?.length > 0 ? (
-                  <MeaningCloud
-                    forms={entry.forms}
-                    cloud={entry.cloud}
-                    learnedForms={learnedByRoot.get(payloadRootKey(entry))}
-                    currentForms={currentForms}
-                  />
-                ) : null}
-              </View>
-            ))
-          ) : (
-            <Text style={styles.backEmpty}>
-              No root meaning available for this example.
-            </Text>
-          )}
+                  {entry.transliteration ? (
+                    <Text style={styles.rootTransliteration}>
+                      {entry.transliteration}
+                    </Text>
+                  ) : null}
+                  {entry.forms?.length > 0 || entry.cloud?.length > 0 ? (
+                    <MeaningCloud
+                      forms={entry.forms}
+                      cloud={entry.cloud}
+                      learnedForms={learnedByRoot.get(payloadRootKey(entry))}
+                      currentForms={currentForms}
+                      unlockedForms={unlockedForms}
+                      peelReady={peelReady}
+                      unlockedRef={registerUnlocked}
+                    />
+                  ) : null}
+                </View>
+              ))
+            ) : (
+              <Text style={styles.backEmpty}>
+                No root meaning available for this example.
+              </Text>
+            )}
+          </View>
         </ScrollView>
       )}
     </View>
@@ -286,10 +417,15 @@ export default function ExampleCard({
   active = true,
   collectVocab = true,
   showRootMeaning = true,
+  footer = null,
 }) {
   const chapterKey =
     chapterKeyProp ?? getChapterForRule(ruleKey)?.key ?? null;
   const [fetchedGrammar, setFetchedGrammar] = useState(null);
+  const [fitSlot, setFitSlot] = useState(0);
+  const [fitBody, setFitBody] = useState(0);
+  const [fitFooter, setFitFooter] = useState(0);
+  const [textScale, setTextScale] = useState(1);
 
   useEffect(() => {
     if (noQuranExample) {
@@ -359,6 +495,8 @@ export default function ExampleCard({
   const grammarReady = noQuranExample || fetchedGrammar !== null;
   const collectsVocab = collectVocab && isVocabUnlocked(chapterKey);
   const [inVocab, setInVocab] = useState(false);
+  // `{ previous, landsAt }` once this card's words are recorded.
+  const [recorded, setRecorded] = useState(null);
   const inVocabAnim = useRef(new Animated.Value(0)).current;
   const mountedRef = useRef(true);
   useEffect(
@@ -390,7 +528,7 @@ export default function ExampleCard({
     }
     recordedRef.current = true;
 
-    const added = recordCard(
+    const { added, previous } = recordCard(
       words.map((w, i) => ({
         text: w.text,
         grammar: w.grammar,
@@ -407,14 +545,16 @@ export default function ExampleCard({
       })),
       { ruleKey }
     );
+    const landsIn =
+      added.length === 0
+        ? 0
+        : VOCAB_FLY_DELAY_MS + VOCAB_FLIGHT_MS + (added.length - 1) * VOCAB_STAGGER_MS;
+    setRecorded({ previous, landsAt: Date.now() + landsIn });
     if (added.length === 0) {
       showInVocab();
       return undefined;
     }
-    setTimeout(
-      showInVocab,
-      VOCAB_FLY_DELAY_MS + VOCAB_FLIGHT_MS + (added.length - 1) * VOCAB_STAGGER_MS
-    );
+    setTimeout(showInVocab, landsIn);
 
     // Not cancelled on cleanup: once words are recorded their flight should
     // still land even if the card scrolls away first.
@@ -506,7 +646,9 @@ export default function ExampleCard({
   const wordMeanings = useMemo(
     () =>
       wordForms.map((form) => {
-        const meaning = formMeaning(form);
+        const meaning = formMeaning(
+          form && { ...form, meanings: form.meanings?.slice(0, WORD_BLOCK_SENSE_LIMIT) }
+        );
         return meaning ? { form, meaning } : null;
       }),
     [wordForms]
@@ -600,6 +742,73 @@ export default function ExampleCard({
     animateFlip(false);
   }, [animateFlip]);
 
+  // ----- new form unlocked -----
+  // `{ unlocks, explain }` while the ribbon shows.
+  const [unlock, setUnlock] = useState(null);
+  // Form ids this card unlocked; their tape peels off on the root-meaning back.
+  const [freshForms, setFreshForms] = useState(null);
+  const unlockCheckedRef = useRef(false);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  useEffect(() => {
+    if (!recorded?.previous || !rootData || unlockCheckedRef.current) return;
+    unlockCheckedRef.current = true;
+    const unlocks = newlyUnlockedForms({
+      previousEntries: recorded.previous,
+      words,
+      wordForms,
+      rootData,
+    });
+    if (unlocks.length === 0) return;
+    setFreshForms(new Set(unlocks.map((u) => formId(u.form))));
+    // Not cancelled on cleanup, like the word flight: the card may re-render
+    // many times before the word lands.
+    loadFormUnlockIntroSeen().then((seen) => {
+      setTimeout(() => {
+        if (!mountedRef.current || !activeRef.current) return;
+        setUnlock({ unlocks, explain: !seen });
+      }, Math.max(0, recorded.landsAt - Date.now()));
+    });
+  }, [recorded, rootData, words, wordForms]);
+
+  useEffect(() => {
+    if (!active) setUnlock(null);
+  }, [active]);
+
+  // The explainer covers the card's chips, so the chip callout waits for it.
+  const chipIntro = useChipIntroActions();
+  const chipBlockKey = useRef(Symbol('form-unlock')).current;
+  const explaining = Boolean(unlock?.explain);
+  useEffect(() => {
+    if (!explaining || !chipIntro) return undefined;
+    chipIntro.setChipIntroBlocked(chipBlockKey, true);
+    return () => chipIntro.setChipIntroBlocked(chipBlockKey, false);
+  }, [explaining, chipIntro, chipBlockKey]);
+
+  const markFormIntroSeen = useCallback(() => {
+    if (!unlock?.explain) return;
+    saveFormUnlockIntroSeen().catch((e) => {
+      console.warn('[form-unlock-intro] save failed:', e?.message || e);
+    });
+  }, [unlock]);
+
+  const onOpenUnlocked = useCallback(() => {
+    markFormIntroSeen();
+    setUnlock(null);
+    onShowRoots();
+  }, [markFormIntroSeen, onShowRoots]);
+
+  const onDismissUnlocked = useCallback(() => {
+    markFormIntroSeen();
+    setUnlock(null);
+  }, [markFormIntroSeen]);
+
+  // Root meaning button's centre within the flip-button area, so the ribbon
+  // can point at it.
+  const [flipRowX, setFlipRowX] = useState(null);
+  const [rootButtonCenter, setRootButtonCenter] = useState(null);
+
   // Claim swipe and hardware back while this card is the one in view and the
   // back face is showing, including while it is still animating closed.
   useEffect(() => {
@@ -639,12 +848,116 @@ export default function ExampleCard({
       }
     : { opacity: flipped ? 1 : 0 };
 
+  const roomForBody = Math.max(0, fitSlot - fitFooter);
+  // Once the word and definition hit their smallest size, the slot scrolls.
+  const fitOverflows =
+    textScale <= MIN_TEXT_SCALE + 0.02 && fitBody + fitFooter > fitSlot + 1;
+  useEffect(() => {
+    if (!footer || fitSlot <= 0 || fitBody <= 0 || roomForBody <= 0) return;
+    if (fitBody <= roomForBody + 1) return;
+    setTextScale((current) => {
+      const next = Math.max(MIN_TEXT_SCALE, current * (roomForBody / fitBody));
+      return next < current - 0.015 ? next : current;
+    });
+  }, [footer, fitSlot, fitBody, fitFooter, roomForBody]);
+
   const translation = pickPhraseTranslation(translations);
   const isSingleWord = words.length === 1;
-  const frontMeaning = isSingleWord
-    ? wordMeanings[0]?.meaning ?? translation
-    : translation;
+  const frontSenses = isSingleWord
+    ? (wordMeanings[0]?.form?.meanings ?? []).filter(Boolean)
+    : [];
+  const frontMeaning = frontSenses.length > 0 ? null : translation;
   const occurrencesAvailable = Boolean(phraseRef);
+
+  const cardBody = (
+    <>
+      <View ref={phraseViewRef} collapsable={false}>
+        <Text style={styles.phrase}>
+          {words.map((w, i) => (
+            <Text key={`${w.wordNo}-${i}`}>
+              {i > 0 ? ' ' : ''}
+              <ArabicWord
+                text={w.text}
+                root={w.grammar?.root}
+                partOfSpeech={w.grammar?.partOfSpeech}
+                fontSize={(isSingleWord ? 46 : 38) * (footer ? textScale : 1)}
+              />
+            </Text>
+          ))}
+        </Text>
+      </View>
+
+      <View style={styles.divider} />
+
+      {noQuranExample ? (
+        <Text style={styles.noQuranNote}>No example in the Quran</Text>
+      ) : frontSenses.length > 0 ? (
+        <MeaningList
+          meanings={frontSenses}
+          scale={footer ? textScale : 1}
+        />
+      ) : frontMeaning ? (
+        <Text
+          style={[
+            styles.translation,
+            footer && textScale < 1
+              ? {
+                  fontSize: 19 * textScale,
+                  lineHeight: Math.round(27 * textScale),
+                }
+              : null,
+          ]}
+        >
+          “{frontMeaning}”
+        </Text>
+      ) : (
+        <Text style={styles.translationMissing}>
+          No translation available
+        </Text>
+      )}
+
+      {isSingleWord ? (
+        <WordGrammarBlock
+          word={words[0]}
+          isOnly
+          chapterKey={chapterKey}
+          ruleKey={ruleKey}
+          onSubtleCard={noQuranExample}
+          active={active && !flipped}
+        />
+      ) : (
+        <View style={styles.wordBlocks}>
+          {words.map((w, i) => (
+            <WordGrammarBlock
+              key={`${w.wordNo ?? w.text}-${i}`}
+              word={w}
+              meaning={
+                wordMeanings[i]?.meaning ??
+                (Array.isArray(translations)
+                  ? pickTranslationText(translations[i])
+                  : null)
+              }
+              chapterKey={chapterKey}
+              ruleKey={ruleKey}
+              onSubtleCard={noQuranExample}
+              active={active && !flipped}
+            />
+          ))}
+        </View>
+      )}
+    </>
+  );
+
+  const ribbonArrowX =
+    unlock &&
+    !unlock.explain &&
+    !noQuranExample &&
+    rootsAvailable &&
+    showRootMeaning &&
+    flipRowX != null &&
+    rootButtonCenter != null
+      ? flipRowX + rootButtonCenter
+      : null;
 
   return (
     <View style={styles.outer}>
@@ -693,98 +1006,110 @@ export default function ExampleCard({
             ) : null}
           </View>
 
-          <View ref={phraseViewRef} collapsable={false}>
-            <Text style={styles.phrase}>
-              {words.map((w, i) => (
-                <Text key={`${w.wordNo}-${i}`}>
-                  {i > 0 ? ' ' : ''}
-                  <ArabicWord
-                    text={w.text}
-                    root={w.grammar?.root}
-                    partOfSpeech={w.grammar?.partOfSpeech}
-                    fontSize={isSingleWord ? 46 : 38}
-                  />
-                </Text>
-              ))}
-            </Text>
-          </View>
-
-          <View style={styles.divider} />
-
-          {noQuranExample ? (
-            <Text style={styles.noQuranNote}>No example in the Quran</Text>
-          ) : frontMeaning ? (
-            <Text style={styles.translation}>“{frontMeaning}”</Text>
+          {footer ? (
+            <ScrollView
+              style={styles.fitSlot}
+              contentContainerStyle={styles.fitSlotContent}
+              scrollEnabled={fitOverflows}
+              showsVerticalScrollIndicator={fitOverflows}
+              nestedScrollEnabled
+              onLayout={(e) => {
+                const height = e.nativeEvent.layout.height;
+                setFitSlot((prev) => sameHeight(prev, height));
+              }}
+            >
+              <View style={styles.fitBody}>
+                <View
+                  collapsable={false}
+                  style={styles.fitBodyContent}
+                  onLayout={(e) => {
+                    const height = e.nativeEvent.layout.height;
+                    setFitBody((prev) => sameHeight(prev, height));
+                  }}
+                >
+                  {cardBody}
+                </View>
+              </View>
+              <View
+                collapsable={false}
+                onLayout={(e) => {
+                  const height = e.nativeEvent.layout.height;
+                  setFitFooter((prev) => sameHeight(prev, height));
+                }}
+              >
+                {footer}
+              </View>
+            </ScrollView>
           ) : (
-            <Text style={styles.translationMissing}>
-              No translation available
-            </Text>
-          )}
-
-          {isSingleWord ? (
-            <WordGrammarBlock
-              word={words[0]}
-              isOnly
-              chapterKey={chapterKey}
-              ruleKey={ruleKey}
-              onSubtleCard={noQuranExample}
-              active={active && !flipped}
-            />
-          ) : (
-            <View style={styles.wordBlocks}>
-              {words.map((w, i) => (
-                <WordGrammarBlock
-                  key={`${w.wordNo ?? w.text}-${i}`}
-                  word={w}
-                  meaning={
-                    wordMeanings[i]?.meaning ??
-                    (Array.isArray(translations)
-                      ? pickTranslationText(translations[i])
-                      : null)
-                  }
-                  chapterKey={chapterKey}
-                  ruleKey={ruleKey}
-                  onSubtleCard={noQuranExample}
-                  active={active && !flipped}
-                />
-              ))}
-            </View>
+            <ScrollView
+              style={styles.bodyScroll}
+              contentContainerStyle={styles.bodyScrollContent}
+              nestedScrollEnabled
+            >
+              {cardBody}
+            </ScrollView>
           )}
 
           {!noQuranExample ? (
-            <View style={styles.flipButtons}>
-              {rootsAvailable && showRootMeaning ? (
-                <Pressable
-                  onPress={onShowRoots}
-                  accessibilityRole="button"
-                  accessibilityLabel="Show root meaning"
-                  style={({ pressed }) => [
-                    styles.flipButton,
-                    pressed && styles.flipButtonPressed,
-                  ]}
-                >
-                  <Text style={styles.flipButtonText}>Root meaning ↺</Text>
-                </Pressable>
-              ) : null}
+            <View style={styles.flipArea}>
+              <View
+                style={styles.flipButtons}
+                onLayout={(e) => setFlipRowX(e.nativeEvent.layout.x)}
+              >
+                {rootsAvailable && showRootMeaning ? (
+                  <Tap
+                    onLayout={(e) => {
+                      const { x, width } = e.nativeEvent.layout;
+                      setRootButtonCenter(x + width / 2);
+                    }}
+                    onPress={unlock ? onOpenUnlocked : onShowRoots}
+                    accessibilityRole="button"
+                    accessibilityLabel="Show root meaning"
+                    style={({ pressed }) => [
+                      styles.flipButton,
+                      pressed && styles.flipButtonPressed,
+                    ]}
+                  >
+                    <Text style={styles.flipButtonText}>Root meaning ↺</Text>
+                  </Tap>
+                ) : null}
 
-              {occurrencesAvailable ? (
-                <Pressable
-                  onPress={onShowOccurrences}
-                  accessibilityRole="button"
-                  accessibilityLabel="Show where this occurs in the Quran"
-                  style={({ pressed }) => [
-                    styles.occurrencesButton,
-                    pressed && styles.flipButtonPressed,
-                  ]}
-                >
-                  <Text style={styles.occurrencesButtonText}>
-                    {occurrenceTotal > 0
-                      ? `In the Quran · ${occurrenceTotal} ↺`
-                      : 'In the Quran ↺'}
-                  </Text>
-                </Pressable>
+                {occurrencesAvailable ? (
+                  <Tap
+                    onPress={onShowOccurrences}
+                    accessibilityRole="button"
+                    accessibilityLabel="Show where this occurs in the Quran"
+                    style={({ pressed }) => [
+                      styles.occurrencesButton,
+                      pressed && styles.flipButtonPressed,
+                    ]}
+                  >
+                    <Text style={styles.occurrencesButtonText}>
+                      {occurrenceTotal > 0
+                        ? `In the Quran · ${occurrenceTotal} ↺`
+                        : 'In the Quran ↺'}
+                    </Text>
+                  </Tap>
+                ) : null}
+              </View>
+              {ribbonArrowX != null ? (
+                <FormUnlockedBanner
+                  unlocks={unlock.unlocks}
+                  arrowX={ribbonArrowX}
+                  onOpen={onOpenUnlocked}
+                  onDismiss={onDismissUnlocked}
+                />
               ) : null}
             </View>
+          ) : null}
+
+          {unlock && ribbonArrowX == null ? (
+            <FormUnlockedBanner
+              unlocks={unlock.unlocks}
+              explain={unlock.explain}
+              onOpen={onOpenUnlocked}
+              onDismiss={onDismissUnlocked}
+            />
           ) : null}
         </Animated.View>
 
@@ -815,6 +1140,8 @@ export default function ExampleCard({
             <CardBack
               roots={roots}
               currentForms={currentForms}
+              unlockedForms={face === 'back' ? freshForms : null}
+              revealReady={flipped}
               loading={loadingRoots}
               onFlipBack={onFlipBack}
             />
@@ -829,6 +1156,25 @@ const styles = StyleSheet.create({
   outer: {
     flex: 1,
   },
+  fitSlot: {
+    flex: 1,
+  },
+  fitSlotContent: {
+    flexGrow: 1,
+  },
+  fitBody: {
+    flex: 1,
+    justifyContent: 'flex-start',
+  },
+  fitBodyContent: {
+    flexShrink: 0,
+  },
+  bodyScroll: {
+    flex: 1,
+  },
+  bodyScrollContent: {
+    flexGrow: 1,
+  },
   flipInner: {
     flex: 1,
     minHeight: 120,
@@ -842,16 +1188,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: COLORS.border,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 2,
   },
   cardForged: {
     backgroundColor: COLORS.surfaceAlt,
-    shadowOpacity: 0.03,
-    elevation: 0,
   },
   cardBack: {
     position: 'absolute',
@@ -863,8 +1202,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.root,
   },
   cardBackOccurrences: {
-    backgroundColor: COLORS.surfaceDeep,
-    borderColor: COLORS.surfaceDeep,
+    backgroundColor: COLORS.panelDeep,
+    borderColor: COLORS.panelDeep,
   },
   header: {
     flexDirection: 'row',
@@ -893,12 +1232,11 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   title: {
+    ...TEXT.kicker,
     flexShrink: 1,
     color: COLORS.textMuted,
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 12,
     letterSpacing: 1,
-    textTransform: 'uppercase',
     textAlign: 'right',
   },
   speakerButton: {
@@ -912,8 +1250,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
   },
   speakerButtonPressed: {
-    opacity: 0.6,
-    transform: [{ scale: 0.94 }],
   },
   speakerGlyph: {
     color: COLORS.primary,
@@ -941,6 +1277,40 @@ const styles = StyleSheet.create({
     lineHeight: 27,
     textAlign: 'center',
     marginBottom: 18,
+  },
+  meaningList: {
+    flexDirection: 'row',
+    gap: 14,
+    alignSelf: 'center',
+    maxWidth: '100%',
+    marginBottom: 18,
+  },
+  meaningListWide: {
+    alignSelf: 'stretch',
+  },
+  meaningColumn: {
+    flexShrink: 1,
+    gap: 6,
+  },
+  meaningColumnHalf: {
+    flex: 1,
+    flexBasis: 0,
+  },
+  meaningRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  meaningDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: COLORS.root,
+    opacity: 0.7,
+  },
+  meaningText: {
+    flexShrink: 1,
+    color: COLORS.textPrimary,
   },
   translationMissing: {
     color: COLORS.textMuted,
@@ -983,11 +1353,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   wordRole: {
+    ...TEXT.kicker,
     color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 13,
     letterSpacing: 0.4,
-    textTransform: 'uppercase',
   },
   wordMeaning: {
     marginTop: 2,
@@ -1005,27 +1374,30 @@ const styles = StyleSheet.create({
   wordBlockBody: {
     marginTop: 8,
   },
+  flipArea: {
+    alignSelf: 'stretch',
+    marginTop: 12,
+    zIndex: 5,
+  },
   flipButtons: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignSelf: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 12,
   },
   flipButton: {
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: RADII.pill,
     borderWidth: 1.5,
-    borderColor: COLORS.root,
+    borderColor: COLORS.rootLetters,
     backgroundColor: COLORS.rootSoft,
   },
   flipButtonPressed: {
-    opacity: 0.6,
   },
   flipButtonText: {
-    color: COLORS.root,
+    color: COLORS.rootLetters,
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.5,
@@ -1062,20 +1434,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   backBadgeText: {
+    ...TEXT.kicker,
     color: COLORS.onRoot,
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 12,
     letterSpacing: 1.2,
-    textTransform: 'uppercase',
   },
   backDoneButton: {
     borderRadius: RADII.pill,
     paddingVertical: 5,
     paddingHorizontal: 12,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: COLORS.glassStrong,
   },
   backDoneButtonPressed: {
-    opacity: 0.6,
   },
   backDoneButtonText: {
     color: COLORS.onRoot,

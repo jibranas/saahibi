@@ -1,16 +1,13 @@
 import {
   Image,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
-import { COLORS, RADII, SPACING, TYPE } from '../theme';
-
-/** Marker-ink blue — matches the hand-drawn arrow asset. */
-const MARKER = '#3B6FE0';
+import { COLORS, RADII, SPACING, TEXT, TYPE } from '../theme';
+import Tap from './Tap';
 
 export default function FeedbackCoachmark({ onDismiss }) {
   return (
@@ -37,15 +34,9 @@ export default function FeedbackCoachmark({ onDismiss }) {
           how it felt — and how we can make it better. Send as much feedback as
           you want, anytime.
         </Text>
-        <Pressable
-          onPress={onDismiss}
-          style={({ pressed }) => [
-            styles.cta,
-            pressed && styles.ctaPressed,
-          ]}
-        >
+        <Tap onPress={onDismiss} style={styles.cta}>
           <Text style={styles.ctaText}>Got it</Text>
-        </Pressable>
+        </Tap>
       </View>
     </View>
   );
@@ -60,7 +51,7 @@ const styles = StyleSheet.create({
   },
   dim: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.58)',
+    backgroundColor: COLORS.scrim,
   },
   spotlight: {
     position: 'absolute',
@@ -70,7 +61,7 @@ const styles = StyleSheet.create({
   },
   markerRing: {
     borderWidth: 3.5,
-    borderColor: MARKER,
+    borderColor: COLORS.marker,
     borderRadius: 40,
     paddingVertical: 10,
     paddingHorizontal: 12,
@@ -78,15 +69,17 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   feedbackChip: {
-    paddingVertical: 12,
+    paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.surfaceDeep,
+    backgroundColor: COLORS.glassStrong,
+    borderWidth: 1,
+    borderColor: COLORS.glassBorder,
   },
   feedbackChipText: {
-    color: COLORS.onPrimary,
-    fontSize: 14,
-    fontWeight: '700',
+    ...TEXT.kicker,
+    color: COLORS.textPrimary,
+    fontSize: 15,
   },
   callout: {
     position: 'absolute',
@@ -103,32 +96,29 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   copy: {
-    color: COLORS.onPrimary,
+    color: COLORS.textPrimary,
     fontSize: 18,
     fontWeight: '600',
     lineHeight: 26,
     marginBottom: SPACING.xl,
-    textShadowColor: 'rgba(0,0,0,0.35)',
+    textShadowColor: COLORS.scrimLight,
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
   copyEmphasis: {
     fontWeight: '800',
-    color: '#dce7ff',
+    color: COLORS.markerSoft,
   },
   cta: {
     alignSelf: 'stretch',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.md,
+    backgroundColor: COLORS.primary,
+    borderRadius: RADII.pill,
     paddingVertical: 16,
     alignItems: 'center',
   },
-  ctaPressed: {
-    opacity: 0.88,
-  },
   ctaText: {
-    color: COLORS.primary,
-    fontSize: TYPE.body + 1,
-    fontWeight: '800',
+    ...TEXT.kicker,
+    color: COLORS.onPrimary,
+    fontSize: TYPE.body + 3,
   },
 });

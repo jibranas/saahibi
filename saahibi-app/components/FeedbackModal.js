@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { PostHogMaskView } from 'posthog-react-native';
 
-import { COLORS, RADII, SPACING, TYPE } from '../theme';
+import { COLORS, RADII, SPACING, TEXT, TYPE } from '../theme';
+import Tap from './Tap';
 import { useEdgeBackPanResponder } from '../utils/edgeBackSwipe';
 
 export default function FeedbackModal({ visible, onClose, onSubmit }) {
@@ -82,7 +83,7 @@ export default function FeedbackModal({ visible, onClose, onSubmit }) {
             />
           </PostHogMaskView>
           <View style={styles.actions}>
-            <Pressable
+            <Tap
               onPress={handleClose}
               disabled={submitting}
               style={({ pressed }) => [
@@ -91,8 +92,8 @@ export default function FeedbackModal({ visible, onClose, onSubmit }) {
               ]}
             >
               <Text style={styles.secondaryButtonText}>Cancel</Text>
-            </Pressable>
-            <Pressable
+            </Tap>
+            <Tap
               onPress={handleSubmit}
               disabled={!canSubmit}
               style={({ pressed }) => [
@@ -104,7 +105,7 @@ export default function FeedbackModal({ visible, onClose, onSubmit }) {
               <Text style={styles.primaryButtonText}>
                 {submitting ? 'Sending…' : 'Send'}
               </Text>
-            </Pressable>
+            </Tap>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -119,7 +120,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: COLORS.scrim,
   },
   sheet: {
     backgroundColor: COLORS.background,
@@ -132,8 +133,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   title: {
+    ...TEXT.title,
     fontSize: TYPE.title,
-    fontWeight: '700',
     color: COLORS.textPrimary,
     marginBottom: SPACING.sm,
   },
@@ -163,32 +164,33 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     alignItems: 'center',
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.glass,
     borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    backgroundColor: COLORS.surface,
+    borderColor: COLORS.glassBorder,
   },
   secondaryButtonText: {
+    ...TEXT.kicker,
     color: COLORS.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 18,
+    letterSpacing: 0.8,
   },
   primaryButton: {
     flex: 1,
     paddingVertical: 14,
     alignItems: 'center',
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
     backgroundColor: COLORS.surfaceDeep,
   },
   primaryButtonText: {
+    ...TEXT.kicker,
     color: COLORS.onPrimary,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 18,
+    letterSpacing: 0.8,
   },
   buttonDisabled: {
     opacity: 0.4,
   },
   pressed: {
-    opacity: 0.85,
   },
 });

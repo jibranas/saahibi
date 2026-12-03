@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { setAudioModeAsync } from 'expo-audio';
 import { useFonts } from 'expo-font';
@@ -8,6 +8,7 @@ import { PostHogProvider, usePostHog } from 'posthog-react-native';
 import CheatSheetPicker from './components/CheatSheetPicker';
 import CheatSheetViewer from './components/CheatSheetViewer';
 import CheatCardIntro from './components/CheatCardIntro';
+import PracticeIntro from './components/PracticeIntro';
 import FeedbackCoachmark from './components/FeedbackCoachmark';
 import FeedbackModal from './components/FeedbackModal';
 import HubTabBar from './components/HubTabBar';
@@ -37,13 +38,16 @@ import { getRuleByKey } from './data/rules';
 import ChapterScreen from './screens/ChapterScreen';
 import CheatSheetsScreen from './screens/CheatSheetsScreen';
 import HomeScreen from './screens/HomeScreen';
+import ChapterReportScreen from './screens/ChapterReportScreen';
 import LessonIntroScreen from './screens/LessonIntroScreen';
+import LessonReportScreen from './screens/LessonReportScreen';
 import MawsufSifahScreen from './screens/MawsufSifahScreen';
 import RuleExamplesScreen from './screens/RuleExamplesScreen';
 import PracticeScreen from './screens/PracticeScreen';
 import VocabScreen from './screens/VocabScreen';
 import WelcomeScreen from './screens/WelcomeScreen';
-import { COLORS, FONTS, RADII } from './theme';
+import Tap from './components/Tap';
+import { COLORS, FONTS, RADII, TEXT } from './theme';
 import { getApiBaseUrl } from './utils/api';
 import { useEdgeBackPanResponder } from './utils/edgeBackSwipe';
 import { consumeExampleCardBack } from './utils/exampleCardBack';
@@ -67,6 +71,7 @@ import {
   loadCheatCardIntroSeen,
   saveCheatCardIntroSeen,
 } from './utils/cheatCardIntro';
+import { loadPracticeIntroSeen, savePracticeIntroSeen } from './utils/practiceIntro';
 import {
   loadCollectedSheetKeys,
   saveCollectedSheetKeys,
@@ -77,6 +82,7 @@ import {
   screenAnalytics,
 } from './utils/posthog';
 import { clearRuleExamplesCache } from './utils/ruleExamples';
+import { nextChapterAfter, nextStep } from './utils/lessonReport';
 import {
   ProgressProvider,
   useProgress,
@@ -84,6 +90,8 @@ import {
 import { buildLocks, isLessonUnlocked } from './utils/locks';
 
 export { getApiBaseUrl };
+
+const FONT_WAIT_MS = 1500;
 
 function sameKeys(a, b) {
   if (a.size !== b.size) return false;
@@ -144,18 +152,11 @@ function buildHomeResume({ progress, locks, hiddenRuleKeys, hiddenChapterKeys, o
 
 function HeaderButton({ label, onPress }) {
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.headerButton,
-        pressed && styles.headerButtonPressed,
-      ]}
-      hitSlop={8}
-    >
+    <Tap onPress={onPress} style={styles.headerButton} hitSlop={8}>
       <Text style={styles.headerButtonText} numberOfLines={1}>
         {label}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -231,6 +232,8 @@ function AppContent() {
   const [showFeedbackCoachmark, setShowFeedbackCoachmark] = useState(false);
   const [cheatCardIntroSeen, setCheatCardIntroSeen] = useState(false);
   const [showCheatCardIntro, setShowCheatCardIntro] = useState(false);
+  const [practiceIntroSeen, setPracticeIntroSeen] = useState(false);
+  const [showPracticeIntro, setShowPracticeIntro] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [screen, setScreen] = useState('welcome');
   const [libraryReturnScreen, setLibraryReturnScreen] = useState('home');
@@ -240,7 +243,7 @@ function AppContent() {
   const { count: vocabCount, intro: vocabIntro } = useVocab();
   const { dismissIntro: dismissVocabIntro } = useVocabActions();
   const chipIntro = useChipIntro();
-  const { dismissChipIntro } = useChipIntroActions();
+  const { dismissChipIntro, setChipIntroBlocked } = useChipIntroActions();
   const [collectedSheetKeys, setCollectedSheetKeys] = useState([]);
   const [hiddenRuleKeys, setHiddenRuleKeys] = useState(() => getHiddenRuleKeys());
   const [hiddenChapterKeys, setHiddenChapterKeys] = useState(() =>
@@ -250,13 +253,25 @@ function AppContent() {
   const { progress: lessonProgress, loaded: progressLoaded } = useProgress();
   const [fontsLoaded, fontError] = useFonts({
     [FONTS.arabic]: require('./assets/fonts/UthmanicHafs_V22.ttf'),
+    [FONTS.display]: require('./assets/fonts/BarlowCondensed-ExtraBold.ttf'),
+    [FONTS.displayMedium]: require('./assets/fonts/BarlowCondensed-SemiBold.ttf'),
   });
+
+  const [fontWaitOver, setFontWaitOver] = useState(false);
 
   useEffect(() => {
     if (fontError) {
       console.warn('[fonts] failed to load:', fontError?.message || fontError);
     }
   }, [fontError]);
+
+  // Text mounted before a custom font registers keeps the fallback face on
+  // Android, so hold the first paint briefly — but never indefinitely.
+  useEffect(() => {
+    const timer = setTimeout(() => setFontWaitOver(true), FONT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const fontsSettled = fontsLoaded || Boolean(fontError) || fontWaitOver;
 
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true }).catch((e) => {
@@ -285,10 +300,12 @@ function AppContent() {
       loadFeedbackCoachmarkSeen(),
       loadCollectedSheetKeys(),
       loadCheatCardIntroSeen(),
-    ]).then(([profile, coachmarkSeen, collectedKeys, introSeen]) => {
+      loadPracticeIntroSeen(),
+    ]).then(([profile, coachmarkSeen, collectedKeys, introSeen, practiceSeen]) => {
       if (cancelled) return;
       setCollectedSheetKeys(collectedKeys);
       setCheatCardIntroSeen(introSeen);
+      setPracticeIntroSeen(practiceSeen);
       if (profile) {
         setBetaProfile(profile);
         setScreen('home');
@@ -410,7 +427,22 @@ function AppContent() {
   }, [libraryReturnScreen]);
 
   const openVocab = useCallback(() => setScreen('vocab'), []);
-  const openPractice = useCallback(() => setScreen('practice'), []);
+  const openPractice = useCallback(() => {
+    setScreen('practice');
+    if (!practiceIntroSeen) setShowPracticeIntro(true);
+  }, [practiceIntroSeen]);
+  const dismissPracticeIntro = useCallback(() => {
+    setShowPracticeIntro(false);
+    setPracticeIntroSeen(true);
+    savePracticeIntroSeen().catch((e) => {
+      console.warn('[practice-intro] save failed:', e?.message || e);
+    });
+  }, []);
+  const practiceIntroVisible = showPracticeIntro && screen === 'practice';
+  const openLesson = useCallback((ruleKey) => {
+    setVocabSheetOpen(false);
+    setScreen(`lesson:${ruleKey}`);
+  }, []);
 
   const expandSheet = useCallback((sheet) => {
     if (!sheet) return;
@@ -471,6 +503,14 @@ function AppContent() {
     setOpenSheet(null);
   }, []);
 
+  // The lesson card stays mounted under these, so its chips would otherwise
+  // get spotlighted through them.
+  const overlayOpen =
+    vocabSheetOpen || pickerOpen || feedbackOpen || Boolean(openSheet);
+  useEffect(() => {
+    setChipIntroBlocked('overlay', overlayOpen);
+  }, [overlayOpen, setChipIntroBlocked]);
+
   const goBack = useCallback(() => {
     if (vocabIntro) {
       dismissVocabIntro();
@@ -482,6 +522,10 @@ function AppContent() {
     }
     if (showCheatCardIntro && openSheet) {
       dismissCheatCardIntro();
+      return true;
+    }
+    if (practiceIntroVisible) {
+      dismissPracticeIntro();
       return true;
     }
     if (openSheet) {
@@ -513,6 +557,14 @@ function AppContent() {
       goToChapterOf(screen.slice('lesson:'.length));
       return true;
     }
+    if (screen.startsWith('report:')) {
+      goToChapterOf(screen.slice('report:'.length));
+      return true;
+    }
+    if (screen.startsWith('chapter-report:')) {
+      setScreen(`chapter:${screen.slice('chapter-report:'.length)}`);
+      return true;
+    }
     if (screen.startsWith('chapter:')) {
       goHome();
       return true;
@@ -538,6 +590,8 @@ function AppContent() {
     showCheatCardIntro,
     openSheet,
     dismissCheatCardIntro,
+    practiceIntroVisible,
+    dismissPracticeIntro,
     closeSheet,
     vocabSheetOpen,
     closeVocabSheet,
@@ -580,10 +634,10 @@ function AppContent() {
   // Don't block the whole app on the Arabic font — if it fails or hangs on
   // Android, returning null leaves a permanent blank white screen. Welcome /
   // home don't need it; Arabic screens fall back until it loads.
-  if (!profileReady || !coachmarkReady || !progressLoaded) {
+  if (!profileReady || !coachmarkReady || !progressLoaded || !fontsSettled) {
     return (
       <View style={styles.appRoot}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
       </View>
     );
   }
@@ -688,14 +742,7 @@ function AppContent() {
         hiddenRuleKeys,
         hiddenChapterKeys
       );
-      const onNextLesson = nextKey
-        ? () =>
-            setScreen(
-              isLessonUnlocked(locks, nextKey)
-                ? `lesson:${nextKey}`
-                : `chapter:${getChapterForRule(ruleKey)?.key}`
-            )
-        : null;
+      const onNextLesson = () => setScreen(`report:${ruleKey}`);
       const nextRule = nextKey ? getRuleByKey(nextKey) : null;
       const lessonVocab = isVocabUnlocked(getChapterForRule(ruleKey)?.key)
         ? openVocabSheet
@@ -733,6 +780,58 @@ function AppContent() {
           />
         );
     }
+  } else if (screen.startsWith('report:')) {
+    const ruleKey = screen.slice('report:'.length);
+    const step = nextStep(ruleKey, hiddenRuleKeys, hiddenChapterKeys);
+    const backToChapter = () => goToChapterOf(ruleKey);
+    body = getRuleByKey(ruleKey) ? (
+      <LessonReportScreen
+        key={ruleKey}
+        ruleKey={ruleKey}
+        step={step}
+        nextUnlocked={Boolean(step.nextKey) && isLessonUnlocked(locks, step.nextKey)}
+        onStartNext={() => setScreen(`lesson:${step.nextKey}`)}
+        onChapterSummary={() =>
+          step.chapter ? setScreen(`chapter-report:${step.chapter.key}`) : goHome()
+        }
+        onBackToChapter={backToChapter}
+        header={
+          <AppHeader
+            title="Lesson report"
+            left={<HeaderButton label="← Chapter" onPress={backToChapter} />}
+          />
+        }
+      />
+    ) : (
+      <UnknownRuleScreen ruleKey={ruleKey} onBack={goHome} />
+    );
+  } else if (screen.startsWith('chapter-report:')) {
+    const chapterKey = screen.slice('chapter-report:'.length);
+    const nextChapter = nextChapterAfter(chapterKey, hiddenRuleKeys, hiddenChapterKeys);
+    const backToChapter = () => setScreen(`chapter:${chapterKey}`);
+    body = (
+      <ChapterReportScreen
+        key={chapterKey}
+        chapterKey={chapterKey}
+        hiddenRuleKeys={hiddenRuleKeys}
+        nextChapter={nextChapter}
+        onStartNextChapter={() =>
+          setScreen(
+            nextChapter.firstKey && isLessonUnlocked(locks, nextChapter.firstKey)
+              ? `lesson:${nextChapter.firstKey}`
+              : `chapter:${nextChapter.key}`
+          )
+        }
+        onBackToChapter={backToChapter}
+        onHome={goHome}
+        header={
+          <AppHeader
+            title="Chapter report"
+            left={<HeaderButton label="← Chapter" onPress={backToChapter} />}
+          />
+        }
+      />
+    );
   } else if (screen === 'cheatsheets') {
     const fromHub = libraryReturnScreen === 'home';
     body = (
@@ -743,9 +842,9 @@ function AppContent() {
       />
     );
   } else if (screen === 'vocab') {
-    body = <VocabScreen onPractice={openPractice} />;
+    body = <VocabScreen onOpenLesson={openLesson} />;
   } else if (screen === 'practice') {
-    body = <PracticeScreen />;
+    body = <PracticeScreen onOpenLesson={openLesson} />;
   } else {
     body = (
       <HomeScreen
@@ -772,7 +871,7 @@ function AppContent() {
 
   return (
     <View style={styles.appRoot} {...(edgeBackHandlers ?? {})}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View style={styles.bodySlot}>{body}</View>
       {betaProfile && isHub ? (
         <HubTabBar
@@ -791,18 +890,15 @@ function AppContent() {
         />
       ) : null}
       {betaProfile && !coachmarkVisible ? (
-        <Pressable
+        <Tap
           onPress={() => setFeedbackOpen(true)}
-          style={({ pressed }) => [
-            styles.feedbackFab,
-            pressed && styles.feedbackFabPressed,
-          ]}
+          style={styles.feedbackFab}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Send feedback"
         >
           <Text style={styles.feedbackFabText}>Feedback</Text>
-        </Pressable>
+        </Tap>
       ) : null}
       {betaProfile ? (
         <FeedbackModal
@@ -820,8 +916,13 @@ function AppContent() {
         onSelect={selectPickerSheet}
         onClose={closePicker}
       />
-      <VocabSheet visible={vocabSheetOpen} onClose={closeVocabSheet} />
+      <VocabSheet
+        visible={vocabSheetOpen}
+        onClose={closeVocabSheet}
+        onOpenLesson={openLesson}
+      />
       <VocabFlyLayer />
+      {practiceIntroVisible ? <PracticeIntro onDismiss={dismissPracticeIntro} /> : null}
       <VocabIntro onOpenVocab={openVocabSheet} />
       <GrammarChipIntro />
       <CheatSheetViewer
@@ -871,24 +972,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 16,
     top: Platform.OS === 'ios' ? 56 : 40,
-    paddingVertical: 12,
+    paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.surfaceDeep,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-    elevation: 4,
+    backgroundColor: COLORS.glassStrong,
+    borderWidth: 1,
+    borderColor: COLORS.glassBorder,
     zIndex: 20,
   },
-  feedbackFabPressed: {
-    opacity: 0.85,
-  },
   feedbackFabText: {
-    color: COLORS.onPrimary,
-    fontSize: 14,
-    fontWeight: '700',
+    ...TEXT.kicker,
+    color: COLORS.textPrimary,
+    fontSize: 15,
   },
   screenBody: {
     flex: 1,
@@ -920,23 +1015,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   headerTitle: {
+    ...TEXT.kicker,
     color: COLORS.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 18,
+    letterSpacing: 0.8,
     textAlign: 'center',
   },
   headerButton: {
     alignSelf: 'flex-start',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-  },
-  headerButtonPressed: {
-    opacity: 0.65,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.glass,
+    borderWidth: 1,
+    borderColor: COLORS.glassBorder,
   },
   headerButtonText: {
-    color: COLORS.primary,
-    fontSize: 15,
-    fontWeight: '700',
+    ...TEXT.kicker,
+    color: COLORS.textPrimary,
+    fontSize: 14,
+    letterSpacing: 0.6,
   },
 
   centered: {

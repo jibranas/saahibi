@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, RADII } from '../theme';
+import { COLORS, MOTION, RADII, TEXT } from '../theme';
+import Tap from './Tap';
 import { useVocab, useVocabActions } from './VocabContext';
 
 export function OpenBookIcon({ color = COLORS.primary, size = 1 }) {
@@ -45,7 +46,7 @@ export function useVocabLanding() {
     plus.setValue(0);
     Animated.timing(plus, {
       toValue: 1,
-      duration: 750,
+      duration: MOTION.slow + 40,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -54,7 +55,7 @@ export function useVocabLanding() {
     glow.setValue(1);
     Animated.timing(glow, {
       toValue: 0,
-      duration: 600,
+      duration: MOTION.slow,
       useNativeDriver: true,
     }).start();
   }, [bounce, plus, glow]);
@@ -105,23 +106,23 @@ export default function VocabButton({ onPress }) {
 
   return (
     <Animated.View style={[styles.wrap, { transform: [{ scale: bounce }] }]}>
-      <Pressable
+      <Tap
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`Open vocabulary, ${landedCount} words`}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        style={styles.button}
       >
         <Animated.View
           pointerEvents="none"
           style={[styles.glow, { opacity: glow }]}
         />
         <View ref={anchorRef} collapsable={false} style={styles.iconAnchor}>
-          <OpenBookIcon />
+          <OpenBookIcon color={COLORS.textPrimary} />
         </View>
         <Text style={styles.label} numberOfLines={1}>
           Vocab
         </Text>
-      </Pressable>
+      </Tap>
       <VocabCountBadge count={landedCount} />
       <PlusOne style={plusStyle} />
     </Animated.View>
@@ -139,20 +140,11 @@ const styles = StyleSheet.create({
     gap: 3,
     paddingVertical: 7,
     paddingHorizontal: 6,
-    borderRadius: RADII.md,
-    backgroundColor: COLORS.paper,
+    borderRadius: RADII.lg,
+    backgroundColor: COLORS.glass,
     borderWidth: 1,
-    borderColor: COLORS.paperEdge,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 1, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: COLORS.glassBorder,
     overflow: 'hidden',
-  },
-  pressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.98 }],
   },
   glow: {
     ...StyleSheet.absoluteFillObject,
@@ -163,10 +155,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    color: COLORS.primary,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.2,
+    ...TEXT.kicker,
+    color: COLORS.textPrimary,
+    fontSize: 12,
+    letterSpacing: 0.6,
   },
   badge: {
     position: 'absolute',
@@ -184,7 +176,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   badgeText: {
-    color: COLORS.primary,
+    color: COLORS.onAccent,
     fontSize: 11,
     fontWeight: '800',
   },
@@ -207,7 +199,6 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingHorizontal: 2,
     gap: 2.2,
-    backgroundColor: COLORS.paperHighlight,
   },
   bookPageLeft: {
     borderTopLeftRadius: 3,

@@ -1,6 +1,7 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, FONTS, RADII, TYPE } from '../theme';
+import { COLORS, FONTS, RADII, TEXT, TYPE } from '../theme';
+import Tap from './Tap';
 import { missExplanation } from '../utils/quizQuestions';
 
 /**
@@ -42,7 +43,7 @@ export default function QuizCard({
             const isChosen = done && answered.chosen === i;
             const state = !done ? 'idle' : isCorrect ? 'right' : isChosen ? 'wrong' : 'faded';
             return (
-              <Pressable
+              <Tap
                 key={`${option}-${i}`}
                 disabled={done}
                 onPress={() => onAnswer?.(i)}
@@ -65,7 +66,7 @@ export default function QuizCard({
                 >
                   {option}
                 </Text>
-              </Pressable>
+              </Tap>
             );
           })}
         </View>
@@ -92,16 +93,11 @@ export default function QuizCard({
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    backgroundColor: COLORS.paper,
+    backgroundColor: COLORS.surface,
     borderRadius: RADII.xl,
     borderWidth: 1,
-    borderColor: COLORS.paperEdge,
+    borderColor: COLORS.border,
     overflow: 'hidden',
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 4,
   },
   scroll: {
     flexGrow: 1,
@@ -122,19 +118,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   kicker: {
+    ...TEXT.kicker,
     color: COLORS.accent,
-    fontSize: TYPE.kicker,
-    fontWeight: '800',
+    fontSize: TYPE.kicker + 2,
     letterSpacing: 1.6,
-    textTransform: 'uppercase',
   },
   badge: {
+    ...TEXT.kicker,
     color: COLORS.primary,
     backgroundColor: COLORS.surface,
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 12,
     letterSpacing: 0.8,
-    textTransform: 'uppercase',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: RADII.pill,
@@ -172,13 +166,12 @@ const styles = StyleSheet.create({
   option: {
     borderRadius: RADII.lg,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surfaceAlt,
     paddingVertical: 15,
     paddingHorizontal: 16,
   },
   optionPressed: {
-    opacity: 0.75,
   },
   optionRight: {
     backgroundColor: COLORS.strongSoft,

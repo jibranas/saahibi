@@ -1,17 +1,18 @@
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import {
   CHAPTERS,
   getChapterByKey,
   getLessonsForChapter,
 } from '../data/chapters';
-import { COLORS, RADII } from '../theme';
+import { COLORS, RADII, TEXT } from '../theme';
+import Tap from '../components/Tap';
 import CurriculumTitle from '../components/CurriculumTitle';
 import LockIcon, { DoneIcon } from '../components/LockIcon';
 
 function LessonRow({ lesson, lessonNumber, onPress, locked, complete }) {
   return (
-    <Pressable
+    <Tap
       onPress={locked ? undefined : onPress}
       disabled={locked}
       accessibilityState={{ disabled: locked }}
@@ -41,7 +42,7 @@ function LessonRow({ lesson, lessonNumber, onPress, locked, complete }) {
       ) : (
         <Text style={styles.arrow}>→</Text>
       )}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -137,11 +138,10 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   kicker: {
+    ...TEXT.kicker,
     color: COLORS.accent,
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 13,
     letterSpacing: 1.4,
-    textTransform: 'uppercase',
     marginBottom: 8,
   },
   row: {
@@ -160,18 +160,15 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surfaceAlt,
   },
   rowPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.99 }],
   },
   rowBody: {
     flex: 1,
   },
   lessonNo: {
-    color: COLORS.accent,
-    fontSize: 10,
-    fontWeight: '800',
+    ...TEXT.kicker,
+    color: COLORS.primary,
+    fontSize: 12,
     letterSpacing: 1.2,
-    textTransform: 'uppercase',
     marginBottom: 4,
   },
   arrow: {

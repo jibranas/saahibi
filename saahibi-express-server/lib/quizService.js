@@ -1,12 +1,17 @@
 import { FEATURES, RULE_DIMENSIONS } from '../data/curriculum/quizConfig.js';
-import { QuizItem, USABLE_ITEM_FILTER } from '../models/QuizItem.js';
+import { isCurrentItem, QuizItem, USABLE_ITEM_FILTER } from '../models/QuizItem.js';
 import { findCrossPollinated } from './crossPollination.js';
 import { ensureMorphologyStore } from './morphologyStore.js';
-import { fetchRulePool, resolveCards } from './quizCorpus.js';
-import { buildRuleQuestion, ensureQuizItemsForRule, generateItem } from './quizGenerator.js';
+import { fetchRuleExtras, fetchRulePool, resolveCards } from './quizCorpus.js';
+import { normalizeArabic } from './quranCorpus.js';
+import {
+  buildRuleQuestion,
+  ensureQuizItemsForRule,
+  generateItem,
+  lessonContext,
+} from './quizGenerator.js';
 import { grammarFor } from './quizGrammar.js';
 import { getRuleByKey, RULES } from './ruleCatalog.js';
-import { fetchTranslationsForWords, wordKey } from './translations.js';
 
 /**
  * Serves quiz items to the app: a lesson's item map for the inline quiz, and
@@ -14,10 +19,14 @@ import { fetchTranslationsForWords, wordKey } from './translations.js';
  */
 
 export const PRACTICE_LENGTH = 10;
-const PRACTICE_MIX = { weak: 5, fresh: 5 };
+const PRACTICE_MIX = { weak: 3, fresh: 7 };
 /** Cross-pollinated words generated inside one practice request. */
 const CROSS_GENERATE_MAX = 2;
 const CROSS_TIMEOUT_MS = 25_000;
+/** Lesson words past the root cap generated inside one practice request... */
+const EXTRA_GENERATE_MAX = 3;
+/** ...and in the background after it, so later sittings read them from storage. */
+const EXTRA_TOPUP = 6;
 
 /** Feature → the rule dimension that asks about it. */
 const FEATURE_DIMENSION = {
@@ -71,137 +80,11 @@ export function generateInBackground(ruleKey) {
 }
 
 /**
- * Grammar questions on a card from earlier finished lessons' dimensions
- * (`dimensions` already excludes the lesson's own).
- */
-function reviewRuleQuestions(card, dimensions) {
-  if (dimensions.length === 0) return [];
-  const withParticle = {
-    ...card,
-    particle: card.particle ?? String(card.phraseRef).startsWith('particle:'),
-  };
-  return dimensions
-    .map((dimension) => buildRuleQuestion(withParticle, { dimension, target: 'any' }))
-    .filter(Boolean);
-}
-
-/** Most earlier-lesson words sent with one lesson. */
-const EARLIER_WORDS_MAX = 16;
-/** Most earlier-lesson words (each a different lemma) per root. */
-const EARLIER_PER_ROOT = 2;
-
-function compactRoot(root) {
-  const compact = String(root ?? '').replace(/\s/g, '');
-  return compact || null;
-}
-/** Finished lessons whose quiz items have been topped up this process. */
-const earlierWarmed = new Set();
-
-/** The latest finished lesson (curriculum order) that taught `dimension`. */
-function teachingRule(dimension, doneRules) {
-  const done = new Set(doneRules);
-  let found = null;
-  for (const r of RULES) {
-    if (done.has(r.key) && r.quiz?.ruleDimension === dimension) found = r.key;
-  }
-  return found;
-}
-
-/**
- * Words from finished lessons' spare (reserve) pools, as items with
- * `pool: 'earlier'`: a new word to show as a card in this lesson and ask the
- * meaning of. New forms of familiar roots come first — roots this lesson
- * shows, then `knownRoots` — then any other root. A word whose lemma this
- * lesson already shows is skipped (same form, different ending). Each
- * carries `fromRule` and the `card` the app renders.
- */
-async function earlierItems(ruleKey, doneRules, lessonLemmas, knownRoots = []) {
-  const sources = doneRules.filter((key) => {
-    const r = getRuleByKey(key);
-    return key !== ruleKey && r && r.quiz?.quizzes !== false && r.status === 'available';
-  });
-  if (sources.length === 0) return {};
-
-  for (const key of sources) {
-    if (earlierWarmed.has(key)) continue;
-    earlierWarmed.add(key);
-    generateInBackground(key);
-  }
-
-  const docs = await QuizItem.find({
-    ruleKey: { $in: sources },
-    source: 'lesson',
-    pool: 'reserve',
-    ...USABLE_ITEM_FILTER,
-  }).lean();
-  const known = new Set(knownRoots.map(compactRoot).filter(Boolean));
-  const rank = (root) => (lessonLemmas.has(root) ? 0 : known.has(root) ? 1 : 2);
-  const candidates = [];
-  for (const doc of shuffle(docs)) {
-    const item = toClientItem(doc);
-    if (!hasMeaningQuestion(item.questions.structureMeaning) && !hasMeaningQuestion(item.questions.rootMeaning)) {
-      continue;
-    }
-    const root = compactRoot(item.root);
-    const lemma = item.words?.[0]?.lemma ?? null;
-    if (root && lemma && lessonLemmas.get(root)?.has(lemma)) continue;
-    candidates.push({ item, root, lemma, rank: root ? rank(root) : 2 });
-  }
-  candidates.sort((a, b) => a.rank - b.rank);
-
-  const lemmasByRoot = new Map();
-  const picked = [];
-  for (const { item, root, lemma } of candidates) {
-    if (picked.length >= EARLIER_WORDS_MAX) break;
-    const key = root ?? item.rootKey ?? item.phraseRef;
-    const lemmas = lemmasByRoot.get(key) ?? new Set();
-    if (lemmas.size >= EARLIER_PER_ROOT || lemmas.has(lemma ?? item.phraseRef)) continue;
-    lemmas.add(lemma ?? item.phraseRef);
-    lemmasByRoot.set(key, lemmas);
-    picked.push(item);
-  }
-
-  const refs = picked.flatMap((item) =>
-    item.wordNos.map((wordNo) => ({ surahId: item.surahId, ayahNo: item.ayahNo, wordNo }))
-  );
-  const translationMap = await fetchTranslationsForWords(refs);
-  const out = {};
-  for (const item of picked) {
-    const translations = item.wordNos.map(
-      (wordNo) => translationMap.get(wordKey(item.surahId, item.ayahNo, wordNo)) ?? null
-    );
-    out[item.phraseRef] = {
-      ...item,
-      pool: 'earlier',
-      fromRule: item.ruleKey,
-      questions: { ...item.questions, rule: null },
-      card: {
-        phraseRef: item.phraseRef,
-        surahId: item.surahId,
-        ayahNo: item.ayahNo,
-        words: item.wordNos.map((wordNo, i) => ({
-          wordNo,
-          text: item.words?.[i]?.text ?? null,
-        })),
-        translations: translations.length === 1 ? translations[0] : translations,
-        lemma: item.words?.[0]?.lemma ?? null,
-      },
-    };
-  }
-  return out;
-}
-
-/**
  * `{ items: { [phraseRef]: item }, pending }` for every card of a lesson.
  * Cards without a generated item still get a rule question (it needs no
- * model), so a lesson is always quizzable. `doneRules` are the learner's
- * finished lessons: each item also carries `questions.reviewRules`, grammar
- * questions on the dimensions those lessons taught (never i'raab, which is
- * recognised but not yet taught well enough to test), and `items` gains
- * `pool: 'earlier'` words from those lessons' spare pools, favouring new
- * forms of this lesson's roots and of `knownRoots`.
+ * model), so a lesson is always quizzable.
  */
-export async function lessonItems(ruleKey, doneRules = [], { knownRoots = [] } = {}) {
+export async function lessonItems(ruleKey) {
   const rule = getRuleByKey(ruleKey);
   if (rule?.quiz?.quizzes === false) return { items: {}, pending: false, missing: 0 };
   const [docs, pool] = await Promise.all([
@@ -210,26 +93,14 @@ export async function lessonItems(ruleKey, doneRules = [], { knownRoots = [] } =
   ]);
   const byRef = new Map(docs.map((d) => [d.phraseRef, d]));
   const asksRule = Boolean(rule?.quiz?.ruleDimension);
-  const earlierDone = doneRules.filter((key) => key !== ruleKey);
-  const reviewDims = unlockedDimensions(earlierDone).filter(
-    (d) => d !== rule?.quiz?.ruleDimension && d !== 'case'
-  );
   const items = {};
   let missing = 0;
-  const withReview = (item, card) => {
-    const reviewRules = reviewRuleQuestions(card, reviewDims).map((q) => ({
-      ...q,
-      fromRule: teachingRule(q.dimension, earlierDone),
-    }));
-    if (reviewRules.length > 0) item.questions = { ...item.questions, reviewRules };
-    return item;
-  };
   for (const card of pool) {
     const doc = byRef.get(card.phraseRef);
     if (doc) {
       const item = { ...toClientItem(doc), pool: card.pool };
       if (!asksRule) item.questions = { ...item.questions, rule: null };
-      items[card.phraseRef] = withReview(item, card);
+      items[card.phraseRef] = item;
       continue;
     }
     missing += 1;
@@ -240,36 +111,19 @@ export async function lessonItems(ruleKey, doneRules = [], { knownRoots = [] } =
       options: rule?.quiz?.ruleOptions,
     });
     if (!ruleQuestion) continue;
-    items[card.phraseRef] = withReview(
-      toClientItem({
-        phraseRef: card.phraseRef,
-        ruleKey,
-        pool: card.pool,
-        rootKey: card.rootKey,
-        surahId: card.surahId,
-        ayahNo: card.ayahNo,
-        wordNos: card.wordNos,
-        arabic: card.arabic,
-        words: card.words.map(({ grammar, ...w }) => w),
-        root: card.root,
-        questions: { rule: ruleQuestion },
-      }),
-      card
-    );
-  }
-  const lessonLemmas = new Map();
-  for (const card of pool) {
-    for (const word of card.words ?? []) {
-      const root = compactRoot(word.root);
-      if (!root) continue;
-      if (!lessonLemmas.has(root)) lessonLemmas.set(root, new Set());
-      if (word.lemma) lessonLemmas.get(root).add(word.lemma);
-    }
-  }
-  try {
-    Object.assign(items, await earlierItems(ruleKey, earlierDone, lessonLemmas, knownRoots));
-  } catch (err) {
-    console.warn(`[quiz] earlier words for ${ruleKey}: ${err?.message ?? err}`);
+    items[card.phraseRef] = toClientItem({
+      phraseRef: card.phraseRef,
+      ruleKey,
+      pool: card.pool,
+      rootKey: card.rootKey,
+      surahId: card.surahId,
+      ayahNo: card.ayahNo,
+      wordNos: card.wordNos,
+      arabic: card.arabic,
+      words: card.words.map(({ grammar, ...w }) => w),
+      root: card.root,
+      questions: { rule: ruleQuestion },
+    });
   }
   const pending = missing > 0 && generateInBackground(ruleKey);
   return { items, pending: pending || generating.has(ruleKey), missing };
@@ -284,6 +138,41 @@ function shuffle(list) {
   for (let i = out.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Items not used in recent sittings first, each part shuffled. */
+function freshFirstOf(list, recent) {
+  return [
+    ...shuffle(list.filter((i) => !recent.has(i.id))),
+    ...shuffle(list.filter((i) => recent.has(i.id))),
+  ];
+}
+
+/**
+ * Items dealt round-robin across lessons (one from each lesson, then the
+ * second from each, ...) so a lesson with many items can't crowd out the
+ * rest. Within a lesson, recently used items go last; `reserveFirst` puts
+ * reserve-pool words ahead of lesson words.
+ */
+export function spreadByLesson(list, recent, { reserveFirst = false } = {}) {
+  const groups = new Map();
+  for (const item of list) {
+    if (!groups.has(item.ruleKey)) groups.set(item.ruleKey, []);
+    groups.get(item.ruleKey).push(item);
+  }
+  const queues = shuffle([...groups.values()]).map((group) => {
+    const ordered = freshFirstOf(group, recent);
+    if (!reserveFirst) return ordered;
+    return [
+      ...ordered.filter((i) => i.pool === 'reserve'),
+      ...ordered.filter((i) => i.pool !== 'reserve'),
+    ];
+  });
+  const out = [];
+  for (let i = 0; queues.some((q) => i < q.length); i += 1) {
+    for (const q of queues) if (i < q.length) out.push(q[i]);
   }
   return out;
 }
@@ -386,13 +275,14 @@ function meaningInstead(item) {
 }
 
 /**
- * The practice sitting: about five weak items and five fresh words
+ * The practice sitting: about three weak items and seven fresh words
  * (cross-pollinated first, then new roots from finished lessons' reserves).
  * Short supply in one bucket is filled from review, then the other bucket.
  */
 export async function buildPractice({
   completedRules,
   knownRoots,
+  knownLemmas = [],
   weak = {},
   seenRefs = [],
   recentIds = [],
@@ -409,6 +299,7 @@ export async function buildPractice({
   }).lean();
   const items = docs.map((doc) => forPractice(toClientItem(doc)));
   const known = new Set(knownRoots);
+  const lemmas = new Set(knownLemmas);
   const seen = new Set(seenRefs);
   const recent = new Set(recentIds);
   const dimensions = unlockedDimensions(done);
@@ -421,17 +312,31 @@ export async function buildPractice({
   );
   const used = new Set();
   const usedRoots = new Set();
+  const usedLemmas = new Set();
+  // Rootless words (names like Musa) recur in several cases: one per sitting.
+  const wordKey = (i) => i.root ?? `word:${normalizeArabic(i.arabic)}`;
+  const perLesson = {};
+  const lessonCap = Math.max(2, Math.ceil(PRACTICE_LENGTH / done.length));
   const out = [];
+  // Cross-pollinated words ('practice') belong to no single lesson.
+  const lessonOf = (i) => (i.ruleKey && i.ruleKey !== 'practice' ? i.ruleKey : null);
   const take = (q) => {
     used.add(q.item.phraseRef);
-    if (q.item.root) usedRoots.add(q.item.root);
+    usedRoots.add(wordKey(q.item));
+    const lemma = lemmaOf(q.item);
+    if (lemma) usedLemmas.add(lemma);
+    const lesson = lessonOf(q.item);
+    if (lesson) perLesson[lesson] = (perLesson[lesson] ?? 0) + 1;
     out.push(q);
   };
-  const available = (i) => !used.has(i.phraseRef) && !(i.root && usedRoots.has(i.root));
-  const freshFirst = (list) => [
-    ...shuffle(list.filter((i) => !recent.has(i.id))),
-    ...shuffle(list.filter((i) => recent.has(i.id))),
-  ];
+  const available = (i, { capped = true } = {}) => {
+    if (used.has(i.phraseRef) || usedRoots.has(wordKey(i))) return false;
+    const lemma = lemmaOf(i);
+    if (lemma && usedLemmas.has(lemma)) return false;
+    const lesson = lessonOf(i);
+    return !capped || !lesson || (perLesson[lesson] ?? 0) < lessonCap;
+  };
+  const freshFirst = (list) => freshFirstOf(list, recent);
 
   // Weak: roots, then structures, then rule dimensions, round-robin.
   const weakQueues = [
@@ -443,7 +348,7 @@ export async function buildPractice({
       )
     ).map((i) => question('weak', 'structureMeaning', i)),
     ...weakRules.map((dimension) =>
-      freshFirst(reviewable).map((i) => question('weak', 'rule', i, { dimension }))
+      spreadByLesson(reviewable, recent).map((i) => question('weak', 'rule', i, { dimension }))
     ),
   ];
   let weakTaken = 0;
@@ -453,7 +358,8 @@ export async function buildPractice({
       if (weakTaken >= PRACTICE_MIX.weak) break;
       while (queue.length > 0) {
         const q = queue.shift();
-        if (!available(q.item)) continue;
+        // A weak root or word form is tied to its lesson, so it ignores the cap.
+        if (!available(q.item, { capped: q.type === 'rule' })) continue;
         if (q.type === 'rule') {
           const dims = dimensionsFor(q.item, dimensions);
           if (!dims.includes(q.dimension)) continue;
@@ -477,34 +383,75 @@ export async function buildPractice({
       crossPollinatedItems({ completedRules: done, knownRoots, seenRefs, weakRoots: [...weakRoots] }),
       CROSS_TIMEOUT_MS
     );
-    for (const item of cross ?? []) fresh.push(question('cross', 'structureMeaning', item));
+    for (const item of cross ?? []) {
+      if (!lemmas.has(lemmaOf(item))) fresh.push(question('cross', 'structureMeaning', item));
+    }
   } catch (err) {
     console.warn(`[quiz] cross-pollination: ${err?.message ?? err}`);
   }
-  const newRootItems = freshFirst(items.filter((i) => i.root && !known.has(i.root))).sort(
-    (a, b) => (a.pool === b.pool ? 0 : a.pool === 'reserve' ? -1 : 1)
+  // A new word is a lemma the vocab doesn't hold yet (it collects by lemma).
+  const seenTexts = new Set(
+    items.filter((i) => seen.has(i.phraseRef)).map((i) => normalizeArabic(i.arabic))
   );
-  for (const item of newRootItems) {
-    if (fresh.length >= PRACTICE_LENGTH) break;
+  const isNewWord = (i) =>
+    !seen.has(i.phraseRef) &&
+    !lemmas.has(lemmaOf(i)) &&
+    !seenTexts.has(normalizeArabic(i.arabic));
+  const newRootItems = spreadByLesson(
+    items.filter((i) => i.root && !known.has(i.root) && isNewWord(i)),
+    recent,
+    { reserveFirst: true }
+  );
+  // Then new lemmas of roots the learner already knows.
+  const newLemmaItems = spreadByLesson(
+    items.filter((i) => !(i.root && !known.has(i.root)) && isNewWord(i)),
+    recent,
+    { reserveFirst: true }
+  );
+  for (const item of [...newRootItems, ...newLemmaItems]) {
+    if (fresh.length >= PRACTICE_LENGTH * 2) break;
     const q = newWordQuestion(item, dimensions);
     if (q) fresh.push(q);
   }
 
+  // Reserves used up: more words from the same lesson queries, past the cap.
+  let extra = { items: [], generated: 0 };
+  const need = PRACTICE_MIX.fresh + 2 - fresh.length;
+  if (need > 0) {
+    try {
+      extra =
+        (await withTimeout(
+          extraLessonItems({ quizzed, items, known, lemmas, seen, recent, need }),
+          CROSS_TIMEOUT_MS
+        )) ?? extra;
+    } catch (err) {
+      console.warn(`[quiz] lesson extras: ${err?.message ?? err}`);
+    }
+    for (const item of extra.items) {
+      const q = newWordQuestion(item, dimensions);
+      if (q) fresh.push(q);
+    }
+  }
+
+  // Spread new words across lessons first, then let any lesson top them up:
+  // unlearned roots are often concentrated in a lesson or two.
   let freshTaken = 0;
-  for (const q of fresh) {
-    if (freshTaken >= PRACTICE_MIX.fresh) break;
-    if (!available(q.item)) continue;
-    take(q);
-    freshTaken += 1;
+  for (const capped of [true, false]) {
+    for (const q of fresh) {
+      if (freshTaken >= PRACTICE_MIX.fresh) break;
+      if (!available(q.item, { capped })) continue;
+      take(q);
+      freshTaken += 1;
+    }
   }
 
   // Anything reviewable to reach the full length.
   const types = ['rootMeaning', 'structureMeaning', 'rule'];
-  const reviewPick = (list, kind, limit) => {
+  const reviewPick = (list, kind, limit, { capped = true } = {}) => {
     let n = 0;
     for (const item of list) {
       if (n >= limit || out.length >= PRACTICE_LENGTH) break;
-      if (!available(item)) continue;
+      if (!available(item, { capped })) continue;
       const options = types.filter((t) => item.questions[t] || t === 'rule');
       const type = options[Math.floor(Math.random() * options.length)];
       if (type === 'rule') {
@@ -522,13 +469,131 @@ export async function buildPractice({
       n += 1;
     }
   };
-  reviewPick(freshFirst(reviewable), 'review', PRACTICE_LENGTH);
+  const reviewOrder = spreadByLesson(reviewable, recent);
+  reviewPick(reviewOrder, 'review', PRACTICE_LENGTH);
   for (const q of fresh) {
     if (out.length >= PRACTICE_LENGTH) break;
     if (available(q.item)) take(q);
   }
+  // Too few lessons to fill the sitting under the cap: fill without it.
+  reviewPick(reviewOrder, 'review', PRACTICE_LENGTH, { capped: false });
+  for (const q of fresh) {
+    if (out.length >= PRACTICE_LENGTH) break;
+    if (available(q.item, { capped: false })) take(q);
+  }
 
+  console.log(
+    `[quiz] practice: ${out.length} questions (${weakTaken} weak, ${freshTaken} new of ${fresh.length} candidates, extra ${extra.items.length} generated ${extra.generated}) from ${Object.keys(perLesson).length} of ${done.length} lessons`
+  );
   return { questions: shuffleKeepingFreshSpread(out) };
+}
+
+const extraInFlight = new Set();
+const extraFailed = new Set();
+
+/**
+ * Generate quiz items for lesson cards past the root cap, with the lesson's
+ * own generator context. Resolves to the stored docs that succeeded.
+ */
+async function generateExtras(cards, rootsByLesson) {
+  const docs = await Promise.all(
+    cards.map(async (card) => {
+      extraInFlight.add(card.phraseRef);
+      try {
+        const [resolved] = await resolveCards([card]);
+        if (!resolved) return null;
+        const pool = [...(rootsByLesson.get(card.ruleKey) ?? [])].map((root) => ({ root }));
+        const doc = await generateItem(resolved, {
+          ...lessonContext(card.ruleKey, pool),
+          pool: 'extra',
+        });
+        if (!doc) extraFailed.add(card.phraseRef);
+        return doc;
+      } catch (err) {
+        extraFailed.add(card.phraseRef);
+        console.warn(`[quiz] extra ${card.ruleKey} ${card.phraseRef}: ${err?.message ?? err}`);
+        return null;
+      } finally {
+        extraInFlight.delete(card.phraseRef);
+      }
+    })
+  );
+  return docs.filter(Boolean);
+}
+
+/**
+ * New words from finished lessons' queries past the root cap: unseen, lemma
+ * not in the vocab, one per lemma and root, unknown roots first, spread
+ * across lessons. Already-generated ones are in `items` (pool 'extra'), so
+ * this only generates: up to EXTRA_GENERATE_MAX now, EXTRA_TOPUP more after.
+ * Resolves to `{ items, generated }`.
+ */
+async function extraLessonItems({ quizzed, items, known, lemmas, seen, recent, need }) {
+  if (!process.env.OPENAI_API_KEY) return { items: [], generated: 0 };
+  const stored = new Set(items.map((i) => i.phraseRef));
+  const rootsByLesson = new Map();
+  for (const i of items) {
+    if (!i.root) continue;
+    if (!rootsByLesson.has(i.ruleKey)) rootsByLesson.set(i.ruleKey, new Set());
+    rootsByLesson.get(i.ruleKey).add(i.root);
+  }
+  const lists = await Promise.all(quizzed.map((key) => fetchRuleExtras(key).catch(() => [])));
+  const candidates = [];
+  quizzed.forEach((ruleKey, n) => {
+    for (const card of lists[n]) {
+      if (!rootsByLesson.has(ruleKey)) rootsByLesson.set(ruleKey, new Set());
+      rootsByLesson.get(ruleKey).add(card.root);
+      if (stored.has(card.phraseRef) || seen.has(card.phraseRef)) continue;
+      if (lemmas.has(card.lemma) || extraInFlight.has(card.phraseRef)) continue;
+      if (extraFailed.has(card.phraseRef)) continue;
+      candidates.push({ ...card, ruleKey, id: card.phraseRef });
+    }
+  });
+  const usedItemLemmas = new Set(items.map(lemmaOf).filter(Boolean));
+  const spread = spreadByLesson(candidates, recent);
+  const ordered = [
+    ...spread.filter((c) => !known.has(c.root)),
+    ...spread.filter((c) => known.has(c.root)),
+  ];
+  const picked = [];
+  const pickedKeys = new Set();
+  for (const card of ordered) {
+    if (picked.length >= need + EXTRA_TOPUP) break;
+    // Lemmas that already have a stored item get served from storage instead.
+    if (usedItemLemmas.has(card.lemma)) continue;
+    if (pickedKeys.has(card.lemma) || pickedKeys.has(card.root)) continue;
+    pickedKeys.add(card.lemma);
+    pickedKeys.add(card.root);
+    picked.push(card);
+  }
+  if (picked.length === 0) return { items: [], generated: 0 };
+
+  const rejected = await QuizItem.find({
+    phraseRef: { $in: picked.map((c) => c.phraseRef) },
+    status: 'rejected',
+  })
+    .select('phraseRef')
+    .lean();
+  const skip = new Set(rejected.map((d) => d.phraseRef));
+  const queue = picked.filter((c) => !skip.has(c.phraseRef));
+  const now = queue.slice(0, Math.min(need, EXTRA_GENERATE_MAX));
+  const later = queue.slice(now.length);
+  if (later.length > 0) {
+    generateExtras(later, rootsByLesson).then((docs) => {
+      if (docs.length > 0) console.log(`[quiz] lesson extras: ${docs.length} more ready`);
+    });
+  }
+  const docs = await generateExtras(now, rootsByLesson);
+  return {
+    items: docs.filter(isCurrentItem).map((doc) => forPractice(toClientItem(doc))),
+    generated: docs.length,
+  };
+}
+
+/** The lemma of an item's rooted word (what the vocab collects it by). */
+function lemmaOf(item) {
+  const words = item?.words ?? [];
+  return (words.find((w) => w.root) ?? words[0])?.lemma ?? null;
 }
 
 /** Shuffle, but keep fresh words out of the first slot so a sitting opens on review. */

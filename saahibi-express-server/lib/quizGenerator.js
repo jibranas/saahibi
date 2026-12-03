@@ -1,8 +1,10 @@
 import OpenAI from 'openai';
 
-import { RULE_DIMENSIONS } from '../data/curriculum/quizConfig.js';
+import { FEATURES, RULE_DIMENSIONS } from '../data/curriculum/quizConfig.js';
 import { GENERATOR_VERSION, isCurrentItem, QuizItem } from '../models/QuizItem.js';
-import { fetchRulePool } from './quizCorpus.js';
+import { matchForm } from '../../saahibi-app/utils/formMatch.js';
+import { ensurePhraseIndex, phraseForWord } from './phraseForms.js';
+import { fetchRulePool, resolveCards } from './quizCorpus.js';
 import {
   definitenessHint,
   definitenessOf,
@@ -73,16 +75,21 @@ The correct answer translates the Arabic exactly as shown, standing alone — it
 - A noun with ال is definite (الْكِتَابُ "The book"); a possessive pronoun gives كِتَابُهُ "His book", رَبُّنَا "Our Lord".
 - Do not add words that are not in the Arabic — no "is", "are", "and", "of", "for", "in" — unless the word itself carries that particle as a prefix (وَ and, بِ with/by, لِ for, فَ so, كَ like).
 - The "context gloss" comes from a verse translation and may include words implied by the verse (often in parentheses). Use it only as a hint for the core meaning.
+- When the root has several senses, use the most common one that fits the verse.
+- Each word's "number" is authoritative too. A plural noun must be plural in English: بَيِّنَاتٌ is "Clear proofs", never "Clear"; مُؤْمِنُونَ is "Believers". A dual must say "two": فِئَتَيْنِ is "Two hosts".
+- When a "Meaning shown to the learner" is given, the correct answer must use one of those words, changing only its grammar ("host" can become "Two hosts"; "to be abundant" can become "Abundant"). A plural or dual adjective used as a noun may add the noun it implies ("clear" can become "Clear proofs", "righteous" can become "Righteous ones"). Never paraphrase it ("A lot" for "abundant" is wrong). If several are shown, use the one that best fits the verse.
+- A feminine singular adjective (كَثِيرَةٌ, number=singular) also describes non-human plurals in Arabic (مَغَانِمُ كَثِيرَةٌ "abundant spoils"), so a plural English option ("Abundant things") is not wrong for it. Change definiteness or possession instead. This only applies to singular words; a feminine plural (بَيِّنَاتٌ, number=plural) is a true plural.
 
 Rules for every option:
 - Short: at most ${MAX_OPTION_WORDS} words. Natural English. Capitalise the first letter. No trailing period. No Arabic, no transliteration, no parentheses.
 - All seven strings must be distinct and plausible on their own.
 - No wrong option may mean the same as the correct answer in English. "Most appreciative", "An appreciative one" and "A most appreciative one" are all the same — adding or dropping "a", "one", "most" or "very" changes nothing. Change number, person, definiteness or possession instead.
+- Every listed sense of the main root is a correct translation. No wrong option may use one of those senses in the same grammatical form as the correct answer, and rootDistractors may not use them at all.
 - Match the register of the correct answer (if it is "The book", options are noun phrases; if it is "He wrote", they are clauses).
 
 rootDistractors (3): keep EXACTLY the same grammatical structure as the correct answer but swap the core meaning for the given alternatives, one per option, in the order given. A learner who understands the structure but not the vocabulary should be tempted.
 
-structureDistractors (3): keep the SAME core meaning but change the grammar — definiteness (the/a), number (one/two/many), gender, person (I/you/he/they), tense, possessive (my/your/his/their), or an attached preposition (in/for/with). Prefer the changes the lesson teaches. A learner who knows the word but not the structure should be tempted.
+structureDistractors (3): keep the SAME core meaning (the same English word as the correct answer, not a synonym) but change the grammar — definiteness (the/a), number (one/two/many), gender, person (I/you/he/they), tense, possessive (my/your/his/their), or an attached preposition (in/for/with). Prefer the changes the lesson teaches. A learner who knows the word but not the structure should be tempted.
 
 rootGloss: the core meaning of the main root in 1 to 4 words, lowercase (e.g. "writing", "mercy, compassion"). For a particle, its core meaning.`;
 
@@ -107,6 +114,248 @@ function glossWords(gloss) {
   );
 }
 
+// English words that carry grammar (number, person, definiteness, possession,
+// prepositions), never a root's meaning.
+const GRAMMAR_WORDS = new Set(
+  `a an the of to in on at by for with from into upon and or but so not no
+  one ones who whom whose which that this these those he him his she her hers
+  it its they them their theirs we us our ours you your yours i me my mine
+  two both all some many most very be is are was were will shall has have had
+  do does did as like then if when until than there here own himself herself
+  itself themselves yourself yourselves ourselves`.split(/\s+/)
+);
+
+/** "hosts" → "host", "armies" → "army", "boxes" → "box". */
+export function stemWord(word) {
+  const w = String(word ?? '').toLowerCase();
+  if (w.length > 4 && w.endsWith('ies')) return `${w.slice(0, -3)}y`;
+  if (w.length > 4 && /(ss|x|ch|sh)es$/.test(w)) return w.slice(0, -2);
+  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
+  return w;
+}
+
+function englishWords(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+}
+
+/** Stems of the meaning-bearing words in some glosses or options. */
+export function senseWords(texts) {
+  const out = new Set();
+  for (const text of texts) {
+    for (const word of englishWords(text)) {
+      if (word.length > 2 && !GRAMMAR_WORDS.has(word)) out.add(stemWord(word));
+    }
+  }
+  return out;
+}
+
+/** The grammatical ending a blanked word still carries: "hosts" → "s". */
+function inflection(word) {
+  if (stemWord(word) !== word) return 's';
+  for (const ending of ['ing', 'est', 'ed', 'er', 'ly']) {
+    if (word.length > ending.length + 2 && word.endsWith(ending)) return ending;
+  }
+  return '';
+}
+
+/**
+ * An option with the root's meaning blanked out, leaving its grammar:
+ * "Two hosts" and "Two groups" both read "two _s", "A host" reads "a _".
+ * A run of blanked words keeps only the last one's ending (the English head).
+ */
+export function optionSkeleton(text, senses) {
+  const parts = [];
+  for (const word of englishWords(text)) {
+    if (!senses.has(stemWord(word))) {
+      parts.push(word);
+      continue;
+    }
+    const part = `_${inflection(word)}`;
+    if (parts[parts.length - 1]?.startsWith('_')) parts[parts.length - 1] = part;
+    else parts.push(part);
+  }
+  return parts.join(' ');
+}
+
+/**
+ * A structure distractor that keeps the correct answer's grammar and only
+ * swaps in another sense of the same root, so it is also a right answer.
+ */
+export function synonymSwap(correct, option, senses) {
+  const shape = optionSkeleton(correct, senses);
+  if (!shape.includes('_') || optionSkeleton(option, senses) !== shape) return false;
+  return sameMeaningKey(option) !== sameMeaningKey(correct);
+}
+
+function mainWord(card) {
+  const words = card?.words ?? [];
+  return words.find((w) => w.root && w.root === card.root) ?? words.find((w) => w.root) ?? null;
+}
+
+// A verb's tense is spelled in the English word itself ("wrote", "writes"),
+// so blanking root words would hide real structure changes.
+function isVerbCard(card) {
+  const word = mainWord(card);
+  return (word?.grammar?.partOfSpeech ?? word?.partOfSpeech) === 'V';
+}
+
+/** The first synonym problem with a set of options, or null. */
+function senseProblem({ correct, roots, structure }, card, rootSenses) {
+  if (!rootSenses || rootSenses.size === 0) return null;
+  const own = senseWords([correct]);
+  const senses = new Set([...rootSenses, ...own]);
+  // Words the correct answer already has are the shared frame ("A barren
+  // woman" / "A painful woman"), not a leak.
+  for (const option of roots) {
+    const leaked = englishWords(option).find(
+      (w) => !GRAMMAR_WORDS.has(w) && !own.has(stemWord(w)) && rootSenses.has(stemWord(w))
+    );
+    if (leaked) {
+      return { reason: 'root-leak', detail: `"${option}" uses "${leaked}", a meaning of this root.` };
+    }
+  }
+  if (isVerbCard(card)) return null;
+  const clash = structure.find((option) => synonymSwap(correct, option, senses));
+  if (clash) {
+    return {
+      reason: 'synonym-distractor',
+      detail: `"${clash}" only swaps in another sense of this root, so it also translates the word.`,
+    };
+  }
+  return null;
+}
+
+const FILLER_WORDS = new Set(['a', 'an', 'the', 'to', 'of', 'and', 'or', 'be']);
+
+function contentWords(text) {
+  const words = englishWords(text);
+  const content = words.filter((w) => w.length > 2 && !GRAMMAR_WORDS.has(w));
+  return content.length > 0 ? content : words.filter((w) => !FILLER_WORDS.has(w));
+}
+
+const IRREGULAR_PLURALS = { men: 'man', women: 'woman', people: 'person', children: 'child' };
+
+// English spells gender with another word; changing it is a structure change.
+const GENDER_BASE = {
+  woman: 'man',
+  female: 'male',
+  daughter: 'son',
+  sister: 'brother',
+  mother: 'father',
+  queen: 'king',
+  girl: 'boy',
+};
+
+// So is changing a number spelled as a numeral ("One" → "Two").
+const NUMBER_WORDS = new Set(
+  'one two three four five six seven eight nine ten eleven twelve first second third'.split(' ')
+);
+
+function headStem(word) {
+  const base = IRREGULAR_PLURALS[word] ?? stemWord(word);
+  if (NUMBER_WORDS.has(base)) return '#';
+  // "easier", "easiest", "easily" → "easy"
+  const plain = base.replace(/i(er|est|ly)$/, 'y');
+  return GENDER_BASE[plain] ?? plain;
+}
+
+// "abundance" / "abundant", "merciful" / "mercy", "seer" / "see",
+// "outstretched" / "stretched": one word with another ending.
+function sameHeadword(a, b) {
+  const x = headStem(a);
+  const y = headStem(b);
+  if (x === y) return true;
+  const shorter = x.length <= y.length ? x : y;
+  const longer = shorter === x ? y : x;
+  if (shorter.length >= 5 && longer.includes(shorter)) return true;
+  let common = 0;
+  while (common < shorter.length && x[common] === y[common]) common += 1;
+  if (common === shorter.length) return shorter.length >= 4 || longer.length - shorter.length <= 2;
+  return common >= 5 || (common >= 4 && common >= 0.8 * shorter.length);
+}
+
+/**
+ * Structure distractors keep the correct answer's own word and change only
+ * its grammar: "Abundant" → "Their abundance", never "Many" or "A lot",
+ * which would be right answers too. Verbs are exempt ("wrote" / "writes").
+ */
+function structureDriftProblem(correct, structure, card) {
+  if (!card?.root || isVerbCard(card)) return null;
+  const own = contentWords(correct);
+  const drift = structure.find(
+    (option) => !englishWords(option).some((w) => own.some((o) => sameHeadword(w, o)))
+  );
+  if (!drift) return null;
+  return {
+    reason: 'structure-drift',
+    detail: `"${drift}" does not use the word "${own.join(' ')}" from the correct answer.`,
+  };
+}
+
+/**
+ * The correct answer must use a meaning the card shows ("Abundant", not "A
+ * lot"). Verbs are exempt: "wrote" can't be matched to "to write". So are
+ * nouns whose matched dictionary form only has verb glosses ("to gather" for
+ * أَجْمَعِينَ): the form is a poor fit and the card's wording can't be used.
+ */
+function offCardProblem(correct, shown, card) {
+  if (!shown?.length || isVerbCard(card)) return null;
+  if (shown.every((m) => /^(\d+\s*)?to\s/i.test(m.trim()))) return null;
+  const allowed = shown.flatMap(contentWords);
+  if (allowed.length === 0) return null;
+  const used = contentWords(correct);
+  if (used.some((w) => allowed.some((a) => sameHeadword(w, a)))) return null;
+  return {
+    reason: 'off-card-meaning',
+    detail: `"${correct}" does not use the meaning shown on the card (${shown.slice(0, PROMPT_SENSE_COUNT).join('; ')}).`,
+  };
+}
+
+const DUAL_WORDS = new Set(['two', 'both', 'pair', 'twin', 'twins', 'twice', 'double']);
+const PLURAL_WORDS = new Set([
+  ...DUAL_WORDS,
+  'many', 'ones', 'all', 'several', 'few', 'three', 'four', 'five', 'six', 'seven',
+  'eight', 'nine', 'ten', 'people', 'mankind', 'humankind', 'folk', 'kin', 'cattle',
+  'livestock', 'offspring', 'progeny',
+]);
+
+/** Whether an English option reads as more than one: "Clear proofs", "Two hosts", "Men". */
+export function readsPlural(text) {
+  return englishWords(text).some(
+    (w) =>
+      PLURAL_WORDS.has(w) ||
+      IRREGULAR_PLURALS[w] ||
+      (!GRAMMAR_WORDS.has(w) && w.length > 3 && /[^su]s$/.test(w) && stemWord(w) !== w)
+  );
+}
+
+/**
+ * A plural or dual noun needs a plural or "two" answer: بَيِّنَاتٌ is "Clear
+ * proofs", not "Clear". "The righteous" stays allowed: English reads a bare
+ * adjective after "the" as plural. Singular words are not checked, since a
+ * feminine singular adjective can describe a plural.
+ */
+function numberProblem(correct, card) {
+  const grammar = mainWord(card)?.grammar;
+  if (grammar?.partOfSpeech !== 'N') return null;
+  if (grammar.number === 2) {
+    if (englishWords(correct).some((w) => DUAL_WORDS.has(w))) return null;
+    return {
+      reason: 'number-mismatch',
+      detail: `"${correct}" is not dual, but the Arabic word is dual.`,
+    };
+  }
+  if (grammar.number !== 3) return null;
+  if (readsPlural(correct) || /^the\s+[a-z]+$/i.test(correct)) return null;
+  return {
+    reason: 'number-mismatch',
+    detail: `"${correct}" is singular, but the Arabic word is plural.`,
+  };
+}
+
 /**
  * Whether the card's own form rules out "the": its main noun has tanween and
  * no word in the phrase is made definite by ال or a possessive.
@@ -122,7 +371,7 @@ export function isIndefiniteCard(card) {
  * Two options with the same key read as the same English meaning:
  * "A most appreciative one", "Most appreciative" and "An appreciative one"
  * (the lessons never teach intensive forms). "The" (definiteness) and
- * "ones" (plural) still count as differences.
+ * "ones" (plural) still count as differences, but "Dumb people" is "Dumb ones".
  */
 export function sameMeaningKey(text) {
   return String(text ?? '')
@@ -132,6 +381,7 @@ export function sameMeaningKey(text) {
     .replace(/^(a|an)\s+/, '')
     .replace(/^(most|very)\s+/, '')
     .replace(/\s+(one|person|thing)$/, '')
+    .replace(/\s+(people|persons|things)$/, ' ones')
     .trim();
 }
 
@@ -163,14 +413,27 @@ function optionsProblem({ correct, wrong }, card) {
 }
 
 /** Why a stored item's meaning options fail today's checks, or null. */
-export function storedItemProblem(doc, card) {
-  const root = doc.questions?.rootMeaning;
-  if (!root?.correct) return null;
-  const wrong = [...(root.distractors ?? []), ...(doc.questions?.structureMeaning?.distractors ?? [])];
-  return optionsProblem({ correct: root.correct, wrong }, card);
+export function storedItemProblem(doc, card, senses, shown) {
+  return storedItemCheck(doc, card, senses, shown)?.reason ?? null;
 }
 
-export function validateGeneration(output, { rootGlossHint, card } = {}) {
+/** Like `storedItemProblem`, with a `detail` line for meaning problems. */
+export function storedItemCheck(doc, card, senses, shown) {
+  const root = doc.questions?.rootMeaning;
+  if (!root?.correct) return null;
+  const roots = root.distractors ?? [];
+  const structure = doc.questions?.structureMeaning?.distractors ?? [];
+  const problem = optionsProblem({ correct: root.correct, wrong: [...roots, ...structure] }, card);
+  if (problem) return { reason: problem };
+  return (
+    numberProblem(root.correct, card ?? doc) ??
+    offCardProblem(root.correct, shown, card ?? doc) ??
+    senseProblem({ correct: root.correct, roots, structure }, card ?? doc, senses) ??
+    structureDriftProblem(root.correct, structure, card ?? doc)
+  );
+}
+
+export function validateGeneration(output, { rootGlossHint, card, senses, shown } = {}) {
   const correct = cleanOption(output?.correct);
   const roots = (output?.rootDistractors ?? []).map(cleanOption);
   const structure = (output?.structureDistractors ?? []).map(cleanOption);
@@ -195,10 +458,18 @@ export function validateGeneration(output, { rootGlossHint, card } = {}) {
       if (leak.has(word)) return { ok: false, reason: 'root-leak' };
     }
   }
+  const sense =
+    numberProblem(correct, card) ??
+    offCardProblem(correct, shown, card) ??
+    senseProblem({ correct, roots, structure }, card, senses) ??
+    structureDriftProblem(correct, structure, card);
+  if (sense) return { ok: false, ...sense };
   return { ok: true, value: { correct, rootGloss, roots, structure } };
 }
 
-function buildUserPrompt({ card, lessonLine, alternatives }) {
+const PROMPT_SENSE_COUNT = 12;
+
+function buildUserPrompt({ card, lessonLine, alternatives, rootSenses, shown }) {
   const wordLines = card.words
     .map(
       (w) =>
@@ -215,7 +486,7 @@ Phrase to translate: ${card.arabic}
 ${card.particleGloss ? `Lesson gloss of this particle: ${card.particleGloss}\n` : ''}Words:
 ${wordLines}
 Main root: ${card.root ?? 'none'}
-In context (${card.surahId}:${card.ayahNo}): ${card.ayahText}
+${shown?.length ? `Meaning shown to the learner: ${shown.slice(0, PROMPT_SENSE_COUNT).join('; ')}\n` : ''}${rootSenses?.length ? `Senses of the main root (all count as correct): ${rootSenses.slice(0, PROMPT_SENSE_COUNT).join(', ')}\n` : ''}In context (${card.surahId}:${card.ayahNo}): ${card.ayahText}
 Verse translation: ${card.ayahTranslation ?? 'unavailable'}
 
 Alternative meanings for rootDistractors, use in this order:
@@ -239,6 +510,14 @@ const RETRY_HINTS = {
   'copied-example':
     "The correct answer copied an example word from the instructions. Translate this word's own root.",
   'root-leak': "A root distractor reused the target root's meaning. Use only the alternative meanings given.",
+  'synonym-distractor':
+    'Another sense of this same root is also a correct translation. Structure distractors must change grammar, not swap in a synonym.',
+  'structure-drift':
+    'Every structureDistractor must reuse the English word of the correct answer and change only its grammar (number, definiteness, possession, person). No synonyms or other words.',
+  'off-card-meaning':
+    'The correct answer must use one of the meanings shown to the learner, changing only its grammar. Do not paraphrase it.',
+  'number-mismatch':
+    'Match the Arabic word\'s number: a plural word needs a plural English answer ("Clear proofs", "Believers"), a dual needs "two". Make the structure distractors the singular or other forms instead.',
 };
 
 function retryNote(reason, detail) {
@@ -265,22 +544,85 @@ async function callModel(prompt, { retryReason, retryDetail } = {}) {
   return JSON.parse(content);
 }
 
-const rootMeaningCache = new Map();
+const MAX_SENSE_GLOSS_WORDS = 2;
+
+// A root's dictionary payload (`cloud` and `forms`), or null.
+const rootPayloadCache = new Map();
+
+function rootPayload(root) {
+  if (!rootPayloadCache.has(root)) {
+    rootPayloadCache.set(
+      root,
+      fetchRootMeaningByCompactRoot(root).catch(() => null)
+    );
+  }
+  return rootPayloadCache.get(root);
+}
+
+/** Every gloss of a root, most frequent first; [] when the dictionary has none. */
+async function allRootGlosses(root) {
+  const payload = await rootPayload(root);
+  return (payload?.cloud ?? []).map((c) => c.text).filter(Boolean);
+}
+
+/**
+ * The meanings the card shows for its word: the dictionary form the app's
+ * `matchForm` links it to, looked up the way `/api/word-grammar` feeds the
+ * card (a dictionary phrase and its root win). Like the card, falls back to
+ * the word's verse gloss when the form has no meanings. [] for multi-word
+ * cards and particles.
+ */
+export async function cardMeanings(card) {
+  if (!card?.root || card.particle || card.words?.length !== 1) return [];
+  const word = card.words[0];
+  await ensurePhraseIndex();
+  const phrase = phraseForWord(card.surahId, card.ayahNo, word.wordNo);
+  const root = phrase?.root ?? word.grammar?.root ?? word.root;
+  const form = root
+    ? matchForm({ text: word.text, grammar: { ...word.grammar, phrase } }, await rootPayload(root))
+    : null;
+  const meanings = (form?.meanings ?? []).filter(Boolean);
+  if (meanings.length > 0) return meanings;
+  const gloss = String(word.gloss ?? '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return gloss ? [gloss] : [];
+}
 
 /** Top glosses for a root, or null when the dictionary has no entry. */
 export async function rootMeanings(root, { count = 3 } = {}) {
   if (!root) return null;
-  if (rootMeaningCache.has(root)) return rootMeaningCache.get(root);
-  let value = null;
-  try {
-    const payload = await fetchRootMeaningByCompactRoot(root);
-    const glosses = (payload?.cloud ?? []).slice(0, count).map((c) => c.text);
-    value = glosses.length > 0 ? { root, meanings: glosses } : null;
-  } catch {
-    value = null;
-  }
-  rootMeaningCache.set(root, value);
-  return value;
+  const glosses = (await allRootGlosses(root)).slice(0, count);
+  return glosses.length > 0 ? { root, meanings: glosses } : null;
+}
+
+/**
+ * English words that translate the card's main root: its most frequent
+ * dictionary glosses (the ones the prompt lists; rarer ones are idiom noise
+ * like "god" or "thing") plus the verse gloss of each word built on it.
+ */
+export async function rootSenseWords(card, shown = []) {
+  if (!card?.root) return new Set();
+  const glosses = translationGlosses((await allRootGlosses(card.root)).slice(0, PROMPT_SENSE_COUNT));
+  const wordGlosses = (card.words ?? []).filter((w) => w.root === card.root).map((w) => w.gloss);
+  return senseWords([...glosses, ...translationGlosses(shown), ...wordGlosses]);
+}
+
+/**
+ * Glosses that translate rather than explain. Longer ones explain ("to
+ * disobey or ignore a command of God"), capitalised ones describe ("an
+ * attribute of God"), "not to believe" means the opposite of its words, and
+ * "particularly by God" is the tail of a gloss split at a comma.
+ */
+export function translationGlosses(glosses) {
+  return glosses.filter(
+    (g) =>
+      !/[A-Z]/.test(g) &&
+      !/\b(not|no|never|without)\b/i.test(g) &&
+      !/^(particularly|especially|or|and|as|by|i\.e|e\.g)\b/i.test(g.trim()) &&
+      senseWords([g]).size <= MAX_SENSE_GLOSS_WORDS
+  );
 }
 
 function shuffle(list) {
@@ -369,7 +711,15 @@ export async function generateItem(card, context) {
     return null;
   }
   const target = await rootMeanings(card.root);
-  const prompt = buildUserPrompt({ card, lessonLine: context.lessonLine, alternatives });
+  const shown = await cardMeanings(card);
+  const senses = await rootSenseWords(card, shown);
+  const prompt = buildUserPrompt({
+    card,
+    lessonLine: context.lessonLine,
+    alternatives,
+    rootSenses: card.root ? await allRootGlosses(card.root) : [],
+    shown,
+  });
 
   let result = null;
   let retryReason = null;
@@ -378,6 +728,8 @@ export async function generateItem(card, context) {
     const checked = validateGeneration(await callModel(prompt, { retryReason, retryDetail }), {
       rootGlossHint: target?.meanings?.join(' '),
       card,
+      senses,
+      shown,
     });
     if (checked.ok) result = checked.value;
     else {
@@ -435,7 +787,7 @@ export async function generateItem(card, context) {
   ).lean();
 }
 
-function lessonContext(ruleKey, pool) {
+export function lessonContext(ruleKey, pool) {
   const rule = getRuleByKey(ruleKey);
   if (!rule) throw new Error(`Unknown rule: ${ruleKey}`);
   return {
@@ -530,9 +882,10 @@ export async function ensureQuizItemsForRule(
 
 /**
  * Re-check a lesson's stored items against today's checks, without calling
- * the model, and regenerate only the ones that fail.
+ * the model, and regenerate only the ones that fail (or just report them
+ * with `dryRun`).
  */
-export async function revalidateRule(ruleKey, { baseUrl } = {}) {
+export async function revalidateRule(ruleKey, { baseUrl, dryRun = false, skip } = {}) {
   const pool = await fetchRulePool(ruleKey, { baseUrl });
   const cards = new Map(pool.map((card) => [card.phraseRef, card]));
   const docs = (
@@ -540,26 +893,77 @@ export async function revalidateRule(ruleKey, { baseUrl } = {}) {
   ).filter(isCurrentItem);
   const context = lessonContext(ruleKey, pool);
 
+  // Items whose card has left the lesson's pool (reserve swaps, extras) are
+  // still served in practice.
+  const orphans = docs.filter((doc) => !cards.has(doc.phraseRef));
+  for (const card of await cardsFromDocs(orphans)) cards.set(card.phraseRef, card);
+
+  return revalidateDocs(ruleKey, docs, cards, () => context, { dryRun, skip });
+}
+
+/** Re-check practice-only items (cross-pollinated words) the same way. */
+export async function revalidatePractice({ dryRun = false, skip } = {}) {
+  const docs = (
+    await QuizItem.find({ source: 'practice', status: { $ne: 'rejected' } }).lean()
+  ).filter(isCurrentItem);
+  const cards = new Map((await cardsFromDocs(docs)).map((card) => [card.phraseRef, card]));
+  const contextFor = (doc) => ({
+    ruleKey: 'practice',
+    source: 'practice',
+    relatedRules: doc.relatedRules,
+    lessonLine:
+      `Practice word the learner has never seen. It combines things learned in separate lessons: ${(doc.features ?? []).map((f) => FEATURES[f] ?? f).join(', ')}.\n` +
+      'Structure distractors should change exactly those features (e.g. definite vs indefinite, plural vs singular vs dual).',
+    rule: { dimension: doc.questions?.rule?.dimension ?? 'case', target: 'first' },
+    poolRoots: [],
+  });
+  return revalidateDocs('practice', docs, cards, contextFor, { dryRun, skip });
+}
+
+/** Rebuild generator cards for stored rooted items from their word refs. */
+function cardsFromDocs(docs) {
+  return resolveCards(
+    docs
+      .filter((doc) => doc.root && doc.wordNos?.length)
+      .map((doc) => ({
+        phraseRef: doc.phraseRef,
+        rootKey: doc.rootKey,
+        pool: doc.pool,
+        surahId: doc.surahId,
+        ayahNo: doc.ayahNo,
+        refs: doc.wordNos.map((wordNo) => ({ surahId: doc.surahId, ayahNo: doc.ayahNo, wordNo })),
+        particle: false,
+      }))
+  );
+}
+
+// `skip` holds phraseRefs to leave alone, e.g. a card whose own dictionary
+// match is wrong, so regenerating toward its meaning would spread the error.
+async function revalidateDocs(label, docs, cards, contextFor, { dryRun, skip }) {
   const failures = [];
   for (const doc of docs) {
     const card = cards.get(doc.phraseRef);
-    const reason = card && storedItemProblem(doc, card);
-    if (reason) failures.push({ doc, card, reason });
+    if (!card || skip?.has(doc.phraseRef)) continue;
+    const shown = await cardMeanings(card);
+    const senses = await rootSenseWords(card, shown);
+    const problem = storedItemCheck(doc, card, senses, shown);
+    if (problem) failures.push({ doc, card, senses, shown, ...problem });
   }
+  if (dryRun) return { ruleKey: label, checked: docs.length, failed: failures.length, fixed: 0, hidden: 0, failures };
 
   let fixed = 0;
   let hidden = 0;
-  for (const { doc, card, reason } of failures) {
-    console.log(`[quiz] ${ruleKey} ${doc.arabic} (${reason}): ${doc.questions.rootMeaning.correct}`);
-    const next = await generateItem(card, { ...context, pool: card.pool });
-    if (next && !storedItemProblem(next, card)) {
+  for (const { doc, card, reason, senses, shown } of failures) {
+    console.log(`[quiz] ${label} ${doc.arabic} (${reason}): ${doc.questions.rootMeaning.correct}`);
+    const next = await generateItem(card, { ...contextFor(doc), pool: card.pool });
+    if (next && !storedItemProblem(next, card, senses, shown)) {
       fixed += 1;
     } else {
       await QuizItem.updateOne({ _id: doc._id }, { status: 'rejected' });
       hidden += 1;
     }
   }
-  return { ruleKey, checked: docs.length, failed: failures.length, fixed, hidden };
+  return { ruleKey: label, checked: docs.length, failed: failures.length, fixed, hidden };
 }
 
 /** Throw away a lesson item's questions and generate them again. */

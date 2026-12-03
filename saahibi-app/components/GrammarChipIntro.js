@@ -9,7 +9,8 @@ import {
   View,
 } from 'react-native';
 
-import { COLORS, RADII, SPACING } from '../theme';
+import { COLORS, RADII, SPACING, TEXT } from '../theme';
+import Tap from './Tap';
 import { fxRound, fxUnlock } from '../utils/quizFx';
 import {
   TOTAL_CHIPS,
@@ -88,13 +89,13 @@ export default function GrammarChipIntro() {
       Animated.sequence([
         Animated.timing(pulse, {
           toValue: 1,
-          duration: 700,
+          duration: 450,
           easing: Easing.inOut(Easing.quad),
           useNativeDriver: true,
         }),
         Animated.timing(pulse, {
           toValue: 0,
-          duration: 700,
+          duration: 450,
           easing: Easing.inOut(Easing.quad),
           useNativeDriver: true,
         }),
@@ -209,7 +210,7 @@ export default function GrammarChipIntro() {
           </Text>
         </View>
 
-        <Pressable
+        <Tap
           onPress={dismissChipIntro}
           accessibilityRole="button"
           style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
@@ -217,7 +218,7 @@ export default function GrammarChipIntro() {
           <Text style={styles.primaryText}>
             {isNew ? 'Nice!' : 'Got it'}
           </Text>
-        </Pressable>
+        </Tap>
         <View
           style={[
             styles.arrow,
@@ -238,14 +239,14 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: COLORS.scrim,
   },
   ring: {
     position: 'absolute',
     borderRadius: RADII.sm + RING_PAD,
     borderWidth: 2.5,
     borderColor: COLORS.accent,
-    backgroundColor: 'rgba(246, 236, 212, 0.18)',
+    backgroundColor: COLORS.glass,
   },
   bubble: {
     position: 'absolute',
@@ -276,11 +277,10 @@ const styles = StyleSheet.create({
     bottom: -ARROW_BOX / 2,
   },
   kicker: {
+    ...TEXT.kicker,
     color: COLORS.accent,
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 13,
     letterSpacing: 1,
-    textTransform: 'uppercase',
     marginBottom: SPACING.sm,
   },
   copy: {
@@ -336,16 +336,16 @@ const styles = StyleSheet.create({
   },
   primary: {
     paddingVertical: 13,
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
     backgroundColor: COLORS.surfaceDeep,
     alignItems: 'center',
   },
   primaryText: {
+    ...TEXT.kicker,
     color: COLORS.onPrimary,
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 17,
+    letterSpacing: 0.8,
   },
   pressed: {
-    opacity: 0.85,
   },
 });

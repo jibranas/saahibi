@@ -5,7 +5,7 @@ import { COLORS, RADII } from '../theme';
 import ArabicWord from './ArabicWord';
 import { useVocab, useVocabActions } from './VocabContext';
 
-const FLIGHT_MS = 650;
+const FLIGHT_MS = 520;
 const BOX_WIDTH = 240;
 const BOX_HEIGHT = 84;
 const LIFT = 56;
