@@ -17,6 +17,7 @@ import {
 } from '../lib/ruleCatalog.js';
 import { listFeedbackNotes } from '../lib/posthogFeedback.js';
 import { ensureCorpus, getWordText } from '../lib/quranCorpus.js';
+import { selfBaseUrl } from '../lib/selfUrl.js';
 import {
   ensureQuizItemsForRule,
   regenerateQuizItem,
@@ -246,8 +247,7 @@ router.get('/rules/:ruleKey/examples', async (req, res, next) => {
       return;
     }
 
-    const port = Number(process.env.PORT) || 3000;
-    const url = new URL(endpoint, `http://127.0.0.1:${port}`);
+    const url = new URL(endpoint, selfBaseUrl());
     url.searchParams.set('includeHidden', '1');
 
     const upstream = await fetch(url, {

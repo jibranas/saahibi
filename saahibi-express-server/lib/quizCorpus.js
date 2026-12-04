@@ -3,6 +3,7 @@ import { ensureMorphologyStore } from './morphologyStore.js';
 import { grammarFor } from './quizGrammar.js';
 import { ensureCorpus, getAyahWords, getWordText } from './quranCorpus.js';
 import { getRuleByKey, getRuleEndpoint } from './ruleCatalog.js';
+import { selfBaseUrl } from './selfUrl.js';
 import { fetchTranslationsForWords, wordKey } from './translations.js';
 
 /**
@@ -13,11 +14,6 @@ import { fetchTranslationsForWords, wordKey } from './translations.js';
  * the quiz sees exactly what the app sees — hidden examples dropped, phrases
  * de-duplicated, and the same `phraseRef` the app will look items up by.
  */
-
-function serverBaseUrl() {
-  const port = Number(process.env.PORT) || 3000;
-  return `http://127.0.0.1:${port}`;
-}
 
 function pickTranslationText(value) {
   if (!value) return null;
@@ -60,7 +56,7 @@ function refsOf(example, pattern) {
 async function fetchLessonPayload(ruleKey, { baseUrl, allRoots = false } = {}) {
   const endpoint = getRuleEndpoint(ruleKey);
   if (!endpoint) throw new Error(`Unknown rule: ${ruleKey}`);
-  const url = new URL(endpoint, baseUrl ?? serverBaseUrl());
+  const url = new URL(endpoint, baseUrl ?? selfBaseUrl());
   if (allRoots) url.searchParams.set('allRoots', '1');
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Lesson ${ruleKey} failed (${res.status})`);
