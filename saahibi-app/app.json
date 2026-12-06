@@ -18,7 +18,8 @@
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
-        }
+        },
+        "ITSAppUsesNonExemptEncryption": false
       },
       "bundleIdentifier": "com.saahibi.app"
     },
@@ -41,7 +42,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-audio",
+      ["expo-audio", { "microphonePermission": false }],
       "expo-font",
       "expo-localization",
       "expo-asset"
