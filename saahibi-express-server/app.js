@@ -5,7 +5,7 @@ import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
 
-import { connectDb, isDbConnected } from './db.js';
+import { connectDb, ensureDbLive, isDbConnected } from './db.js';
 import { isMorphologyStoreReady } from './lib/morphologyStore.js';
 import { isCorpusReady } from './lib/quranCorpus.js';
 import { isTranslationStoreReady } from './lib/translations.js';
@@ -147,6 +147,7 @@ app.use(
 app.use('/api', async (_req, _res, next) => {
   try {
     await connectDb();
+    await ensureDbLive();
   } catch (err) {
     console.error('[db] connect failed:', err?.message ?? err);
   }

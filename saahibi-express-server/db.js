@@ -1,3 +1,4 @@
+import { attachDatabasePool } from '@vercel/functions';
 import mongoose from 'mongoose';
 
 /**
@@ -6,7 +7,26 @@ import mongoose from 'mongoose';
  * independently of the process, and reconnecting per request would exhaust
  * the Atlas connection pool.
  */
-const cache = (globalThis.__saahibiMongo ??= { promise: null });
+const cache = (globalThis.__saahibiMongo ??= {
+  promise: null,
+  ping: null,
+  lastActiveAt: 0,
+});
+
+/**
+ * Vercel suspends an instance between requests and its sockets don't survive
+ * the pause. Closing idle connections quickly (and having `attachDatabasePool`
+ * hold the function open until they close) means a resumed instance opens
+ * fresh sockets instead of writing to dead ones.
+ */
+const MAX_IDLE_MS = 5_000;
+
+const TRANSIENT_ERRORS = new Set([
+  'MongoNetworkError',
+  'MongoNetworkTimeoutError',
+  'MongoPoolClearedError',
+  'MongoServerSelectionError',
+]);
 
 /**
  * Connects to MongoDB Atlas when MONGODB_URI is set.
@@ -27,8 +47,17 @@ export async function connectDb() {
     mongoose.set('strictQuery', true);
 
     cache.promise = mongoose
-      .connect(uri, { serverSelectionTimeoutMS: 10_000 })
+      .connect(uri, {
+        serverSelectionTimeoutMS: 10_000,
+        maxIdleTimeMS: MAX_IDLE_MS,
+      })
       .then((conn) => {
+        const client = mongoose.connection.getClient();
+        client.on('connectionCheckedIn', () => {
+          cache.lastActiveAt = Date.now();
+        });
+        if (process.env.VERCEL) attachDatabasePool(client);
+        cache.lastActiveAt = Date.now();
         console.log('[db] MongoDB connected');
         return conn;
       })
@@ -41,6 +70,32 @@ export async function connectDb() {
   }
 
   await cache.promise;
+}
+
+/**
+ * After an idle gap, round-trips a ping before any route queries run, so a
+ * dead socket fails here — once, shared by every concurrent request — rather
+ * than clearing the pool under a burst of real queries.
+ */
+export async function ensureDbLive() {
+  if (!isDbConnected()) return;
+  if (Date.now() - cache.lastActiveAt < MAX_IDLE_MS) return;
+
+  cache.ping ??= pingWithRetry().finally(() => {
+    cache.ping = null;
+  });
+  await cache.ping;
+}
+
+async function pingWithRetry() {
+  const admin = mongoose.connection.db.admin();
+  try {
+    await admin.ping();
+  } catch (err) {
+    if (!TRANSIENT_ERRORS.has(err?.name)) throw err;
+    await admin.ping();
+  }
+  cache.lastActiveAt = Date.now();
 }
 
 export function isDbConnected() {
