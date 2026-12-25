@@ -1,6 +1,5 @@
 import { Router } from 'express';
 
-import { isDbConnected } from '../../db.js';
 import { fetchTranslationsForWords, wordKey } from '../../lib/translations.js';
 import { DEFAULT_SURAH_FILTER, fetchMorphologyOrdered, QURAN_SURAH_MAX, QURAN_SURAH_MIN } from '../../lib/morphologyScope.js';
 
@@ -196,11 +195,6 @@ function findIdafaPronounPatterns(records, person, gender, number, harakah) {
 
 router.get('/', async (req, res, next) => {
   try {
-    if (!isDbConnected()) {
-      res.status(503).json({ error: 'Database not connected' });
-      return;
-    }
-
     const person = req.query.person;
     const gender = req.query.gender;
     const number = req.query.number;

@@ -30,7 +30,10 @@ export function invalidateVisibilityCache() {
 }
 
 async function loadVisibility() {
-  if (!isDbConnected()) return emptyState();
+  // Lessons no longer need the database, so they still answer without it —
+  // just unfiltered, and flagged so neither this nor the response cache keeps
+  // the result.
+  if (!isDbConnected()) return { ...emptyState(), degraded: true };
 
   const [chapters, rules, examples] = await Promise.all([
     HiddenChapter.find({}).select('chapterKey').lean(),
@@ -67,8 +70,9 @@ async function loadVisibility() {
 
 export async function getVisibility() {
   if (cache) return cache;
-  cache = await loadVisibility();
-  return cache;
+  const state = await loadVisibility();
+  if (!state.degraded) cache = state;
+  return state;
 }
 
 export async function getHiddenChapterKeys() {

@@ -1,6 +1,5 @@
 import { Router } from 'express';
 
-import { isDbConnected } from '../db.js';
 import { quranStats } from '../lib/quranStats.js';
 
 const router = Router();
@@ -13,10 +12,6 @@ const router = Router();
  */
 router.get('/', async (_req, res, next) => {
   try {
-    if (!isDbConnected()) {
-      res.status(503).json({ error: 'Database not connected' });
-      return;
-    }
     const stats = await quranStats();
     res.set('Cache-Control', 'public, max-age=86400');
     res.json(stats);

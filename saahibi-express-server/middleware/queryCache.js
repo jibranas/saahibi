@@ -44,6 +44,7 @@ export function queryCache(req, res, next) {
 
   res.json = (body) => {
     const cacheable =
+      !res.locals.skipQueryCache &&
       res.statusCode === 200 &&
       body &&
       typeof body === 'object' &&

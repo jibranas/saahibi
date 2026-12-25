@@ -1,6 +1,5 @@
 import { Router } from 'express';
 
-import { isDbConnected } from '../../db.js';
 import {
   ensureParticleIndex,
   glossForParticle,
@@ -47,10 +46,6 @@ function examplesFromParticleIndex(index) {
 
 router.get('/', async (req, res, next) => {
   try {
-    if (!isDbConnected()) {
-      res.status(503).json({ error: 'Database not connected' });
-      return;
-    }
     const rawLimit = Number(req.query.limit);
     const limit =
       Number.isFinite(rawLimit) && rawLimit > 0

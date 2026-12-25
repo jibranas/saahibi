@@ -1,8 +1,7 @@
 import { bareKey } from '../../saahibi-app/utils/formMatch.js';
-import { RootMeaning } from '../models/RootMeaning.js';
 import { allSegments } from './morphologyStore.js';
 import { ensureCorpus, getWordText } from './quranCorpus.js';
-import { ensureRootIndex, rootsForDocId } from './rootIndex.js';
+import { ensureRootIndex, rootMeaningDocs, rootsForDocId } from './rootIndex.js';
 
 /**
  * Multi-word root-meaning forms (`اِثْنَتَا عَشْرَةَ`, `رُوحُ الْقُدُس`)
@@ -78,7 +77,7 @@ async function buildIndex() {
     if (!wordRoot.has(key)) wordRoot.set(key, root);
   }
 
-  const docs = await RootMeaning.find({}, { 'root.forms.arabic': 1 }).lean();
+  const docs = await rootMeaningDocs();
   const lookup = new Map();
   const forms = [];
   const seen = new Set();

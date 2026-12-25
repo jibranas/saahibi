@@ -1,4 +1,5 @@
 import { Morphology } from '../models/Morphology.js';
+import { readSnapshot, rowsToObjects } from './corpusSnapshot.js';
 
 /**
  * The whole morphology corpus, held in memory in canonical mushaf order.
@@ -19,7 +20,7 @@ export const QURAN_SURAH_MAX = 114;
  * 487 bytes, most of it in columns (`RootBw`, `LemmaBwNew`, `Special*`,
  * `Verb*`, `WordPart`) that nothing looks at.
  */
-const SEGMENT_PROJECTION = {
+export const SEGMENT_PROJECTION = {
   _id: 0,
   SurahId: 1,
   AyahId: 1,
@@ -43,13 +44,14 @@ const SEGMENT_PROJECTION = {
   NominalState: 1,
 };
 
-const MUSHAF_ORDER = { SurahId: 1, AyahNo: 1, WordNo: 1, SegmentNo: 1 };
+export const MUSHAF_ORDER = { SurahId: 1, AyahNo: 1, WordNo: 1, SegmentNo: 1 };
 
 let store = null;
 let loading = null;
 
-async function loadStore() {
-  const startedAt = Date.now();
+async function readSegments() {
+  const snapshot = await readSnapshot('morphology');
+  if (snapshot) return { segments: rowsToObjects(snapshot), source: 'snapshot' };
 
   // The compound index backing MUSHAF_ORDER is declared on the schema but is
   // built lazily; without waiting, this scan can still sort in memory.
@@ -58,6 +60,12 @@ async function loadStore() {
   const segments = await Morphology.find({}, SEGMENT_PROJECTION)
     .sort(MUSHAF_ORDER)
     .lean();
+  return { segments, source: 'mongo' };
+}
+
+async function loadStore() {
+  const startedAt = Date.now();
+  const { segments, source } = await readSegments();
 
   const bySurah = new Map();
   for (const segment of segments) {
@@ -86,7 +94,7 @@ async function loadStore() {
 
   console.log(
     `[morphology] loaded ${all.length} segments across ${bySurah.size} surahs ` +
-      `in ${Date.now() - startedAt}ms ` +
+      `from ${source} in ${Date.now() - startedAt}ms ` +
       `(heap ${Math.round(process.memoryUsage().heapUsed / 1e6)}MB)`
   );
 
@@ -121,6 +129,13 @@ export function isMorphologyStoreReady() {
  */
 export function surahSegments(surahId) {
   return store?.bySurah.get(Number(surahId)) ?? [];
+}
+
+/** Segments of one word, in order. Shared and not to be mutated. */
+export function wordSegments(surahId, ayahNo, wordNo) {
+  const a = Number(ayahNo);
+  const w = Number(wordNo);
+  return surahSegments(surahId).filter((s) => s.AyahNo === a && s.WordNo === w);
 }
 
 /** Every segment in mushaf order, shared and not to be mutated. */

@@ -1,13 +1,12 @@
 import { Router } from 'express';
 
-import { isDbConnected } from '../../db.js';
 import { fetchTranslationsForWords, wordKey } from '../../lib/translations.js';
 import {
   DEFAULT_SURAH_FILTER,
+  fetchMorphologyOrdered,
   QURAN_SURAH_MAX,
   QURAN_SURAH_MIN,
 } from '../../lib/morphologyScope.js';
-import { Morphology } from '../../models/Morphology.js';
 
 const router = Router();
 
@@ -77,11 +76,6 @@ function buildTanweenIrabExamples(records) {
 
 router.get('/', async (req, res, next) => {
   try {
-    if (!isDbConnected()) {
-      res.status(503).json({ error: 'Database not connected' });
-      return;
-    }
-
     const filter = { SurahId: DEFAULT_SURAH_FILTER };
     if (req.query.surah != null && req.query.surah !== '') {
       const s = Number(req.query.surah);
@@ -102,14 +96,14 @@ router.get('/', async (req, res, next) => {
       Number.isFinite(rawLimit) && rawLimit > 0
         ? Math.floor(rawLimit)
         : Number.POSITIVE_INFINITY;
-    const records = await Morphology.find({
-      ...filter,
-      SegmentNo: 1,
-      NominalCase: { $exists: true, $ne: '' },
-      NominalState: 'INDEF',
-      PartOfSpeech: 'N',
-      Number: 1,
-    }).lean();
+    const records = (await fetchMorphologyOrdered(filter)).filter(
+      (s) =>
+        s.SegmentNo === 1 &&
+        s.NominalCase &&
+        s.NominalState === 'INDEF' &&
+        s.PartOfSpeech === 'N' &&
+        s.Number === 1
+    );
 
     records.sort((a, b) => {
       if (a.SurahId !== b.SurahId) return a.SurahId - b.SurahId;

@@ -1,4 +1,5 @@
 import { RootMeaning } from '../models/RootMeaning.js';
+import { readSnapshot } from './corpusSnapshot.js';
 import { allSegments, ensureMorphologyStore } from './morphologyStore.js';
 
 /**
@@ -119,6 +120,27 @@ function directionScore(forms, root) {
 
 let index = null;
 let building = null;
+let docsLoading = null;
+
+/**
+ * Every rootMeaning document, reduced to `_id`, `root.letters`,
+ * `root.total_occurrences` and `root.forms[].arabic`. Shared with
+ * `phraseForms.js` so a cold start reads the dictionary once.
+ */
+export function rootMeaningDocs() {
+  docsLoading ??= (async () => {
+    const snapshot = await readSnapshot('rootMeanings');
+    if (snapshot) return snapshot;
+    return RootMeaning.find(
+      {},
+      { 'root.letters': 1, 'root.total_occurrences': 1, 'root.forms.arabic': 1 }
+    ).lean();
+  })().catch((err) => {
+    docsLoading = null;
+    throw err;
+  });
+  return docsLoading;
+}
 
 async function buildIndex() {
   const startedAt = Date.now();
@@ -134,10 +156,7 @@ async function buildIndex() {
     else corpus.set(key, { root: raw, segments: 1 });
   }
 
-  const docs = await RootMeaning.find(
-    {},
-    { 'root.letters': 1, 'root.total_occurrences': 1, 'root.forms.arabic': 1 }
-  ).lean();
+  const docs = await rootMeaningDocs();
 
   const byRoot = new Map();
   const outside = new Map();

@@ -1,10 +1,9 @@
 import { Router } from 'express';
 
-import { isDbConnected } from '../db.js';
+import { wordSegments } from '../lib/morphologyStore.js';
 import { ensurePhraseIndex, phraseForWord } from '../lib/phraseForms.js';
 import { ensureCorpus } from '../lib/quranCorpus.js';
 import { pickMainSegment } from '../lib/quranStats.js';
-import { Morphology } from '../models/Morphology.js';
 
 const router = Router();
 
@@ -66,11 +65,6 @@ function toWordPayload(ref, segments) {
  */
 router.get('/', async (req, res, next) => {
   try {
-    if (!isDbConnected()) {
-      res.status(503).json({ error: 'Database not connected' });
-      return;
-    }
-
     const refs = parseRefs(req.query.refs);
     if (!refs) {
       res.status(400).json({
@@ -81,27 +75,10 @@ router.get('/', async (req, res, next) => {
 
     await Promise.all([ensureCorpus(), ensurePhraseIndex()]);
 
-    const records = await Morphology.find({
-      $or: refs.map((r) => ({
-        SurahId: r.surahId,
-        AyahNo: r.ayahNo,
-        WordNo: r.wordNo,
-      })),
-    })
-      .sort({ SurahId: 1, AyahNo: 1, WordNo: 1, SegmentNo: 1 })
-      .lean();
-
-    const byWord = new Map();
-    for (const rec of records) {
-      const key = `${rec.SurahId}-${rec.AyahNo}-${rec.WordNo}`;
-      if (!byWord.has(key)) byWord.set(key, []);
-      byWord.get(key).push(rec);
-    }
-
     const words = refs.map((ref) => {
       const payload = toWordPayload(
         ref,
-        byWord.get(`${ref.surahId}-${ref.ayahNo}-${ref.wordNo}`) ?? []
+        wordSegments(ref.surahId, ref.ayahNo, ref.wordNo)
       );
       if (payload.found) {
         payload.phrase = phraseForWord(ref.surahId, ref.ayahNo, ref.wordNo);

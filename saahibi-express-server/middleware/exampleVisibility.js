@@ -1,4 +1,4 @@
-import { getHiddenPhraseRefs } from '../lib/contentVisibility.js';
+import { getVisibility } from '../lib/contentVisibility.js';
 import { ruleKeyFromRequest } from '../lib/ruleCatalog.js';
 
 /**
@@ -61,12 +61,18 @@ export function exampleVisibility(req, res, next) {
     const ruleKey = ruleKeyFromRequest(req);
     if (!ruleKey) return originalJson(body);
 
-    return getHiddenPhraseRefs(ruleKey)
-      .then((hiddenRefs) => originalJson(filterBody(body, hiddenRefs)))
+    return getVisibility()
+      .then((state) => {
+        if (state.degraded) res.locals.skipQueryCache = true;
+        return originalJson(
+          filterBody(body, state.hiddenExamplesByRule.get(ruleKey))
+        );
+      })
       .catch((err) => {
         console.warn(
           `[visibility] filter failed: ${err?.message ?? err}`
         );
+        res.locals.skipQueryCache = true;
         return originalJson(body);
       });
   };

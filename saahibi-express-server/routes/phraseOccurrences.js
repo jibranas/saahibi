@@ -1,6 +1,5 @@
 import { Router } from 'express';
 
-import { isDbConnected } from '../db.js';
 import {
   ensureParticleIndex,
   findParticleOccurrences,
@@ -167,11 +166,6 @@ function expandPhraseMatches(rows) {
  */
 router.get('/', async (req, res, next) => {
   try {
-    if (!isDbConnected()) {
-      res.status(503).json({ error: 'Database not connected' });
-      return;
-    }
-
     const offset = clampInt(req.query.offset, 0, 0, Number.MAX_SAFE_INTEGER);
     const limit = clampInt(req.query.limit, DEFAULT_LIMIT, 1, MAX_LIMIT);
 

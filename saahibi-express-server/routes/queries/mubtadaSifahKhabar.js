@@ -1,6 +1,5 @@
 import { Router } from 'express';
 
-import { isDbConnected } from '../../db.js';
 import { fetchTranslationsForWords, wordKey } from '../../lib/translations.js';
 import { DEFAULT_SURAH_FILTER, fetchMorphologyOrdered, QURAN_SURAH_MAX, QURAN_SURAH_MIN } from '../../lib/morphologyScope.js';
 
@@ -163,11 +162,6 @@ function findMubtadaSifahKhabarPatterns(ayahWords) {
 
 router.get('/', async (req, res, next) => {
   try {
-    if (!isDbConnected()) {
-      res.status(503).json({ error: 'Database not connected' });
-      return;
-    }
-
     const filter = { SurahId: DEFAULT_SURAH_FILTER };
     if (req.query.surah != null && req.query.surah !== '') {
       const s = Number(req.query.surah);

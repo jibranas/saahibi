@@ -1,4 +1,5 @@
 import { Translation } from '../models/Translation.js';
+import { readSnapshot, rowsToObjects } from './corpusSnapshot.js';
 
 /**
  * Word-by-word translations, held in memory.
@@ -17,8 +18,9 @@ export function wordKey(surahId, ayahNo, wordNo) {
   return `${surahId}-${ayahNo}-${wordNo}`;
 }
 
-async function loadStore() {
-  const startedAt = Date.now();
+async function readDocs() {
+  const snapshot = await readSnapshot('translations');
+  if (snapshot) return { docs: rowsToObjects(snapshot), source: 'snapshot' };
 
   await Translation.init();
 
@@ -26,6 +28,12 @@ async function loadStore() {
     {},
     { _id: 0, surah: 1, ayah: 1, word: 1, translations: 1 }
   ).lean();
+  return { docs, source: 'mongo' };
+}
+
+async function loadStore() {
+  const startedAt = Date.now();
+  const { docs, source } = await readDocs();
 
   const byWord = new Map();
   for (const doc of docs) {
@@ -33,7 +41,8 @@ async function loadStore() {
   }
 
   console.log(
-    `[translations] loaded ${byWord.size} words in ${Date.now() - startedAt}ms`
+    `[translations] loaded ${byWord.size} words from ${source} in ` +
+      `${Date.now() - startedAt}ms`
   );
 
   return byWord;

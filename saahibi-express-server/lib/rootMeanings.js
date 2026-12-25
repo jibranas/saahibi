@@ -1,8 +1,11 @@
 import { lendMeanings } from '../../saahibi-app/utils/formMatch.js';
-import { Morphology } from '../models/Morphology.js';
 import { RootMeaning } from '../models/RootMeaning.js';
 import { RootSummary } from '../models/RootSummary.js';
-import { allSegments, ensureMorphologyStore } from './morphologyStore.js';
+import {
+  allSegments,
+  ensureMorphologyStore,
+  wordSegments,
+} from './morphologyStore.js';
 import { pickMainSegment } from './quranStats.js';
 import { docIdForRoot, ensureRootIndex } from './rootIndex.js';
 
@@ -240,13 +243,8 @@ export async function fetchRootMeaningByCompactRoot(compactRoot) {
 export async function fetchRootMeaningForWord({ surahId, ayahNo, wordNo }) {
   if (surahId == null || ayahNo == null || wordNo == null) return null;
 
-  const segments = await Morphology.find({
-    SurahId: Number(surahId),
-    AyahNo: Number(ayahNo),
-    WordNo: Number(wordNo),
-  })
-    .sort({ SegmentNo: 1 })
-    .lean();
+  await ensureMorphologyStore();
+  const segments = wordSegments(surahId, ayahNo, wordNo);
 
   const withRoot = segments.find((s) => String(s.Root ?? '').trim());
   if (!withRoot) return null;

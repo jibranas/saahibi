@@ -3,7 +3,8 @@
   "functions": {
     "api/index.js": {
       "memory": 2048,
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "data/corpus/**"
     }
   },
   "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
